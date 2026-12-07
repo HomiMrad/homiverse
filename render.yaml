@@ -17,10 +17,5 @@ services:
       - { key: ADMIN_CODE, generateValue: true }
       - { key: OPERATOR_NAME, sync: false }
       - { key: OPERATOR_CONTACT, sync: false }
-      - key: DATABASE_URL
-        fromDatabase: { name: homiverse-db, property: connectionString }
-databases:
-  - name: homiverse-db
-    region: frankfurt
-    # A free database is deleted by Render after 30 days. Choose a paid plan before real use.
-    plan: free
+      # paste your Neon connection string here when Render asks (never commit it)
+      - { key: DATABASE_URL, sync: false }
