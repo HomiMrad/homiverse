@@ -1,0 +1,1 @@
+{ "name": "HOMIverse", "short_name": "HOMIverse", "start_url": "/", "display": "standalone", "background_color": "#FFCB2E", "theme_color": "#FFCB2E", "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }

@@ -1,0 +1,26 @@
+# One-click setup for render.com (New > Blueprint)
+services:
+  - type: web
+    name: homiverse
+    runtime: node
+    region: frankfurt
+    # Free is fine for trying it out. For regular lessons choose a paid plan: the free one sleeps and can restart at any time.
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: NODE_ENV, value: production }
+      - { key: TRUST_PROXY, value: "3" }
+      # created for you; read it in the Render dashboard under Environment
+      - { key: ADMIN_CODE, generateValue: true }
+      - { key: OPERATOR_NAME, sync: false }
+      - { key: OPERATOR_CONTACT, sync: false }
+      - key: DATABASE_URL
+        fromDatabase: { name: homiverse-db, property: connectionString }
+databases:
+  - name: homiverse-db
+    region: frankfurt
+    # A free database is deleted by Render after 30 days. Choose a paid plan before real use.
+    plan: free
