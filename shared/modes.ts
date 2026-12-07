@@ -12,6 +12,11 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   rounds: 12, shuffle: true, speedBonus: true, timeFactor: 1, actionSeconds: 20, autoAdvance: true, chat: true, lateJoin: true, locked: false,
 };
 export const MAX_PLAYERS = 60;
+/**
+ * How long one phone shows its own result. A right answer needs a moment; a wrong one needs
+ * time to read the correct answer. The room itself waits REVEAL_WRONG_MS, so nobody is held up.
+ */
+export const REVEAL_OK_MS = 1000, REVEAL_WRONG_MS = 3000;
 export const CHAT_COUNT = 8;
 /** Every 4th question is special, every 3rd is a storm in the battle-royale modes. */
 export const isSpecial = (round: number) => round % 4 === 0;

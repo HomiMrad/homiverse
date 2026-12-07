@@ -12,8 +12,10 @@
 | Security | 17 tests: every administrator address without sign-in, sessions, logout, requests from other websites, invalid data, duplicate answers, spam, PIN and code guessing, host controls used by students, data exposure, nickname filter with 78 sample names. | pass |
 | Databases | The 46 automated tests ran on the built-in database and on PostgreSQL 16. | pass |
 | Browser | Desktop Chrome: every page in Czech and English at desktop and phone size, Czech also at tablet size. Five complete 12-question games with one host and four phone-sized players, one of them in English. Quiz creation, editing, publishing, deletion. Renaming, moving, banning, locking. QR code decoded from the screen and read through a simulated camera. | pass |
+| Avatar editor | Every customising tab opened and a choice made in each, at four screen widths from 360 px up, with the processor slowed to six times slower than this computer. Checked that no tab sits off screen and that a choice changes the avatar. | pass |
+| Result timing | Two phones answer the same question, one right and one wrong. Measured how long each keeps its own result on screen. Right: 1.3 s. Wrong: 3.4 s. | pass |
 | Accessibility | Automatic axe check (WCAG A and AA) on every captured screen. | no findings |
-| Load | Production build, one computer: 10 rooms with 350 players. Reply to an answer: median 8 ms, 95 % under 34 ms, slowest 54 ms, no errors. | pass |
+| Load | Production build, one computer: 10 rooms with 350 players. Reply to an answer: median 8 ms, 95 % under 34 ms, slowest 54 ms, no errors. Repeated after the changes above with 5 rooms of 32 players: median 6 ms, 95 % under 22 ms, no errors. | pass |
 | Start | Clean copy started with the Linux/Mac script, data kept after a restart. | pass |
 
 ## Bugs found and fixed
@@ -27,11 +29,14 @@
 7. The limit for joining was too strict for a whole school behind one internet address.
 8. The built-in database needs about 950 MB of memory, too much for free hosting. The online setup therefore uses a separate PostgreSQL.
 9. Czech grammar in several generated word problems.
+10. On a phone, four of the seven avatar tabs ("Glasses", "Clothes", "In hand", "Background") sat outside the screen in a narrow side-scrolling strip, so they looked broken. The tabs now wrap onto two lines and all of them are visible.
+11. Every tap in the avatar editor redrew all 18 preview figures, because each preview was built as a new object. On a slow phone one tap took 148 ms. Now 38 ms.
+12. A pause during the result screen did not stop a phone's own countdown.
 
 ## Not tested
 
 - **Real phones and tablets.** iPhone, Android and Safari were not available. Test with two or three real phones before the first lesson.
-- **Real online deployment.** `render.yaml` and the Dockerfile were not run, because that needs your account and a Docker service. The Windows start file was not run on Windows.
+- **Real online deployment.** The Render blueprint was used to put the site online from GitHub, but no test was run against the live address; the results above come from this computer. The Dockerfile was not run, and the Windows start file was not run on Windows.
 - **Real pupils.** Difficulty, pace and game balance need a trial lesson. A teacher should also look through the quizzes.
 - **Screen readers** and a manual accessibility review.
 - **Legal review** of the privacy and terms pages.

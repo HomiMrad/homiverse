@@ -111,6 +111,12 @@ export const SCENE: Record<string, ReactNode> = {
   fantasy: <><path d="M0 0h120v120H0z" fill="#E3CCFF" /><path d="M8 84a52 52 0 01104 0" fill="none" stroke="#FF9CC0" strokeWidth="5" /><path d="M13 84a47 47 0 0194 0" fill="none" stroke="#FFE08A" strokeWidth="5" /><path d="M18 84a42 42 0 0184 0" fill="none" stroke="#8FE3D0" strokeWidth="5" /><path d="M86 88V58l6-11 6 11v8h8v-8l5-9 5 9v30z" fill="#9B6BE8" /><path d="M0 88q60-14 120 0v32H0z" fill="#B48CF2" /><g fill="#fff"><ellipse cx="20" cy="24" rx="13" ry="6" /><ellipse cx="30" cy="20" rx="9" ry="6" /></g></>,
 };
 
+/** The editor builds a fresh avatar object for every preview, so compare the parts, not the object. Without this every tap redraws the whole grid. */
+const same = (x: { a: A; size?: number | string; scene?: boolean; className?: string; title?: string }, y: typeof x) =>
+  x.size === y.size && x.scene === y.scene && x.className === y.className && x.title === y.title &&
+  x.a.char === y.a.char && x.a.color === y.a.color && x.a.hair === y.a.hair && x.a.hat === y.a.hat &&
+  x.a.glasses === y.a.glasses && x.a.outfit === y.a.outfit && x.a.item === y.a.item && x.a.scene === y.a.scene;
+
 export const Avatar = memo(function Avatar({ a, size = 64, scene = true, className = '', title }: { a: A; size?: number | string; scene?: boolean; className?: string; title?: string }) {
   const id = useId(), p = palette(a), [behind, front] = face(a, p), [hb, hf] = hair(a), human = isHuman(a.char);
   return (
@@ -119,4 +125,4 @@ export const Avatar = memo(function Avatar({ a, size = 64, scene = true, classNa
       <g clipPath={`url(#${id}c)`}>{scene && SCENE[a.scene]}<g className="avatar-figure">{human && hb}<rect x="50" y="72" width="20" height="20" rx="6" fill={p[human ? 2 : 0]} />{outfit(a, p, `${id}b`)}{behind}{front}{human && hf}{GLASSES[a.glasses]}{HAT[a.hat]}{ITEM[a.item]}</g></g>
     </svg>
   );
-});
+}, same);

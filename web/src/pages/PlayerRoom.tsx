@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CHAT_COUNT, isTeamMode } from '../../../shared/modes.ts';
+import { CHAT_COUNT, isTeamMode, REVEAL_OK_MS, REVEAL_WRONG_MS } from '../../../shared/modes.ts';
 import type { ActionOption, Answer, PlayerSnapshot } from '../../../shared/types.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { AvatarEditor } from '../components/AvatarEditor.tsx';
@@ -30,8 +30,16 @@ function Question({ s, secs, part }: P & { secs: number; part: number }) {
   return <div className="pq"><div className="qv-top"><div><p className="q-no">{t('q.of', { n: s.round, m: s.rounds })}</p><Badges s={s} /></div><Timer secs={secs} part={part} label={t('q.timeLeft')} /></div><h1 className="q-text"><MathText>{l(q.text)}</MathText></h1>{q.storm && <p className="q-hint">{t('q.stormHint')}</p>}
     {q.type === 'number' ? <Keypad send={go} busy={busy || s.paused} /> : <div className={`opts n${q.type === 'choice' ? 4 : 2}`}>{q.type === 'choice' ? q.options!.map((o, i) => <button key={i} type="button" className={`opt o${i}`} disabled={busy || s.paused} onClick={() => go(i)}><i aria-hidden>{LETTERS[i]}</i><MathText>{l(o)}</MathText></button>) : [true, false].map((v, i) => <button key={i} type="button" className={`opt o${i}`} disabled={busy || s.paused} onClick={() => go(v)}>{t(v ? 'q.true' : 'q.false')}</button>)}</div>}<ErrorNote code={error} /></div>;
 }
+/** Each phone keeps its own result on screen: a moment when right, longer when wrong so the correct answer can be read. */
 function Reveal({ s }: P) {
-  const { t, l, num, event } = useI18n(), x = s.me.last, ok = !!x?.correct;
+  const { t, l, num, event } = useI18n(), x = s.me.last, ok = !!x?.correct, [over, setOver] = useState(false);
+  useEffect(() => {
+    // with auto-advance off the teacher decides, and a pause freezes the answer on screen
+    if (!s.settings.autoAdvance || s.paused) return;
+    const id = setTimeout(() => setOver(true), ok ? REVEAL_OK_MS : REVEAL_WRONG_MS);
+    return () => clearTimeout(id);
+  }, [ok, s.settings.autoAdvance, s.paused]);
+  if (over) return <div className="wait"><Avatar a={s.me.avatar} size={150} className="bob" /><h1>{t(ok ? 'pg.correct' : 'pg.nextUp')}</h1><p role="status">{t('pg.nextSoon')}</p></div>;
   return <div className={`rv ${ok ? 'ok' : 'nok'}`}><Avatar a={s.me.avatar} size={120} className={ok ? 'jump' : ''} /><h1>{t(ok ? 'pg.correct' : x?.answered ? 'pg.wrong' : 'pg.noAnswer')}</h1>{ok ? <p className="gain"><b>{t('pg.points', { n: num(x!.points) })}</b></p> : <p className="right-is"><small>{t('q.correctIs')}</small><b><MathText>{answerText(s, l, num, t)}</MathText></b></p>}
     {!!x?.resource && <p className="gain"><Icon id={RES_ICON[s.mode]} size={28} /><b>+{x.resource}</b> {t(`resrc.${s.mode}`)}</p>}{s.me.outcome && <p className="outcome">{event('ev', s.me.outcome, s.mode)}</p>}{s.me.streak > 1 && <p>{t('pg.streak', { n: s.me.streak })}</p>}{s.reveal && l(s.reveal.explanation) && <p className="explain"><MathText>{l(s.reveal.explanation)}</MathText></p>}</div>;
 }
@@ -85,6 +93,6 @@ export function PlayerRoom() {
   const playing = !['lobby', 'tutorial', 'results'].includes(s.phase);
   return <div className={`phone m-${s.mode} ph-${s.phase}`}><Backdrop mode={s.mode} /><header className="phone-top">{playing ? <><Avatar a={s.me.avatar} size={42} /><p className="who"><b>{s.me.nick}</b><span>{t('pg.rank', { n: s.me.rank })}, {num(s.me.score)}</span></p>{s.me.hearts !== null && <Hearts n={s.me.hearts} />}<p className="res" aria-label={`${t(`resrc.${s.mode}`)}: ${s.me.resource}`}><Icon id={RES_ICON[s.mode]} size={24} /><b>{s.me.resource}</b></p></> : <><Logo size={18} /><span className="grow" /><LangSwitch /></>}<Prefs />{s.phase !== 'results' && <button type="button" className="icon-btn" aria-label={t('lob.leave')} title={t('lob.leave')} onClick={() => setLeave(true)}><svg viewBox="0 0 24 24" width="20" aria-hidden><path d="M10 4H5v16h5M14 8l5 4-5 4M19 12H9" fill="none" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}</header>
     {(!online || s.paused || s.hostAway) && <p className="strip" role="status">{t(!online ? 'pg.reconnect' : s.hostAway ? 'pg.hostAway' : 'ctl.paused')}</p>}{s.me.out && playing && <p className="strip out">{t('pg.out')}</p>}
-    <main id="main">{s.phase === 'lobby' && <Lobby s={s} chat={chat} />}{s.phase === 'tutorial' && <Tutorial s={s} />}{s.phase === 'countdown' && <p key={time.secs} className="big-count">{Math.max(1, time.secs)}</p>}{s.phase === 'question' && <Question key={s.round} s={s} {...time} />}{s.phase === 'reveal' && <Reveal s={s} />}{s.phase === 'action' && <Action key={s.round} s={s} {...time} />}{s.phase === 'results' && <Results s={s} />}</main>
+    <main id="main">{s.phase === 'lobby' && <Lobby s={s} chat={chat} />}{s.phase === 'tutorial' && <Tutorial s={s} />}{s.phase === 'countdown' && <p key={time.secs} className="big-count">{Math.max(1, time.secs)}</p>}{s.phase === 'question' && <Question key={s.round} s={s} {...time} />}{s.phase === 'reveal' && <Reveal key={s.round} s={s} />}{s.phase === 'action' && <Action key={s.round} s={s} {...time} />}{s.phase === 'results' && <Results s={s} />}</main>
     {leave && <Confirm text={t('lob.leaveAsk')} yes={t('lob.leave')} onNo={() => setLeave(false)} onYes={async () => { await send('player:leave'); seat.set('player', null); go('/'); }} />}</div>;
 }

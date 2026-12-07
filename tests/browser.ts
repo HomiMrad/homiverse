@@ -41,7 +41,10 @@ if (!only || only === 'pages') {
 const names = ['Liška Ema', 'Kuba', 'Štěpán 7', 'Zuzka'];
 for (const m of MODES) {
   if (only && only !== m.id) continue;
-  const h = await open(`/host?quiz=${m.id === 'dino' ? 35 : 30}&mode=${m.id}`, { viewport: { width: 1440, height: 810 } }); await h.getByRole('button', { name: 'Vytvořit místnost' }).click(); await h.waitForURL('**/host/room'); const pin = (await h.locator('.pin').getAttribute('aria-label'))!.replace(/ /g, '');
+  const h = await open(`/host?quiz=${m.id === 'dino' ? 35 : 30}&mode=${m.id}`, { viewport: { width: 1440, height: 810 } });
+  // the host drives every step here, so the screenshots below catch each screen; the automatic timing is tested on its own further down
+  await h.getByRole('switch', { name: 'Po výsledku pokračovat automaticky' }).click();
+  await h.getByRole('button', { name: 'Vytvořit místnost' }).click(); await h.waitForURL('**/host/room'); const pin = (await h.locator('.pin').getAttribute('aria-label'))!.replace(/ /g, '');
   // the QR code on the screen really contains the join address
   await h.locator('img.qr').waitFor(); const { default: jsQR } = await import('jsqr'); const px = await h.evaluate(async () => { const i = document.querySelector('img.qr') as HTMLImageElement; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 400; const g = c.getContext('2d')!; g.drawImage(i, 0, 0, 400, 400); return [...g.getImageData(0, 0, 400, 400).data]; }); const url = (jsQR as any)(new Uint8ClampedArray(px), 400, 400).data as string; assert.ok(url.endsWith(`/join/${pin}`), url);
   const phones: Page[] = [];
@@ -80,6 +83,39 @@ for (const m of MODES) {
   }
   await h.locator('.podium').waitFor(); for (const p of phones) await p.locator('.presults').waitFor(); await h.waitForTimeout(900); await look(h, `${m.id}-10-results`, true); await look(phones[0], `${m.id}-10-results-phone`, true); await look(phones[1], `${m.id}-10-results-phone-en`, true); assert.doesNotMatch(await phones[1].locator('body').innerText(), /Výsledky|Vítěz|bodů|místo/);
   await h.getByRole('button', { name: 'Hostovat další hru' }).click(); await h.waitForURL('**/host'); await phones[0].getByText('Hostitel zavřel místnost').waitFor(); ok(`${m.id}: whole game with ${rounds} questions, pause, reload of host and player`); for (const p of [h, ...phones]) await p.context().close();
+}
+
+// Every phone keeps its own result on screen: a moment when right, longer when wrong so the answer can be read.
+if (!only || only === 'timing') {
+  const h = await open('/host?quiz=30&mode=cyber', { viewport: { width: 1280, height: 800 } });
+  await h.getByRole('button', { name: 'Vytvořit místnost' }).click(); await h.waitForURL('**/host/room');
+  const pin = (await h.locator('.pin').getAttribute('aria-label'))!.replace(/ /g, ''), room = srv.rooms.map.get(pin)!;
+  const phones: Page[] = [];
+  for (const nick of ['Spravny', 'Chybny']) {
+    const p = await open(`/join/${pin}`, PHONE); await p.locator('#nick').fill(nick);
+    await p.getByRole('button', { name: 'Vstoupit do hry' }).click(); await p.waitForURL('**/game'); phones.push(p);
+  }
+  await h.getByRole('button', { name: 'Spustit hru' }).click();
+  for (const p of phones) { await p.locator('.ptut').waitFor(); await p.getByRole('button', { name: 'Přeskočit' }).click(); }
+  await h.getByRole('button', { name: 'Začít hrát' }).click();
+  for (const p of phones) await p.locator('.q-text').first().waitFor({ timeout: 20000 });
+  const q = room.question!;
+  for (const [i, p] of phones.entries()) {
+    const a = i ? wrong(srv, pin) : right(srv, pin);
+    if (q.type === 'choice') await p.locator('.opt').nth(a).click();
+    else if (q.type === 'truefalse') await p.locator('.opt').nth(a ? 0 : 1).click();
+    else { if (a < 0) await p.locator('.keypad .fn').first().click(); for (const c of String(Math.abs(a))) await p.locator('.keypad > div').first().getByText(c === '.' ? ',' : c, { exact: true }).click(); await p.locator('.keypad .primary').click(); }
+  }
+  const t0 = Date.now();
+  const stay = async (p: Page) => { await p.locator('.rv').waitFor({ timeout: 8000 }); await p.locator('.rv').waitFor({ state: 'detached', timeout: 12000 }); return Date.now() - t0; };
+  let after: string[] = [];
+  const [okMs, badMs] = await Promise.all([stay(phones[0]).then(async (ms) => { after = await phones[0].locator('.wait p').allInnerTexts(); return ms; }), stay(phones[1])]);
+  const near = (got: number, want: number, name: string) => { if (Math.abs(got - want) > 1200) problems.push(`${name}: result stayed ${got}ms, expected about ${want}ms`); };
+  near(okMs, 1000, 'right answer'); near(badMs, 3000, 'wrong answer');
+  if (!after.length) problems.push('a phone that answered right showed nothing while waiting for the next question');
+  if (okMs > badMs - 1200) problems.push(`a right answer (${okMs}ms) did not move on clearly sooner than a wrong one (${badMs}ms)`);
+  ok(`each phone moves on at its own time: right after ${okMs}ms, wrong after ${badMs}ms`);
+  for (const p of [h, ...phones]) await p.context().close();
 }
 
 if (!only || only === 'admin') {

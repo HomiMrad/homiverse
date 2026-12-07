@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { cleanAvatar } from '../../shared/avatar.ts';
-import { CHAT_COUNT, isSpecial, isStorm, isTeamMode, MAX_HEARTS, MAX_PLAYERS } from '../../shared/modes.ts';
+import { CHAT_COUNT, isSpecial, isStorm, isTeamMode, MAX_HEARTS, MAX_PLAYERS, REVEAL_WRONG_MS } from '../../shared/modes.ts';
 import type { Ack, Answer, ChatMessage, Difficulty, Flag, GameEvent, HostPlayer, HostSnapshot, ModeId, Phase, PlayerSnapshot, PublicPlayer, Question, RoomSettings, Snapshot } from '../../shared/types.ts';
 import { checkNick, nickKey } from '../moderation.ts';
 import { MODE_IMPL } from './modes/index.ts';
@@ -9,7 +9,8 @@ import type { AnswerInfo, G, GP, Mode, Team } from './types.ts';
 const BASE: Record<Difficulty, number> = { easy: 100, medium: 150, hard: 200 };
 const RES: Record<Difficulty, number> = { easy: 2, medium: 3, hard: 4 };
 const ZERO = { easy: { correct: 0, wrong: 0 }, medium: { correct: 0, wrong: 0 }, hard: { correct: 0, wrong: 0 } };
-export const COUNTDOWN_MS = 4000, REVEAL_MS = 8000;
+// the room waits as long as the slowest phone shows its result, so a wrong answer is still readable
+export const COUNTDOWN_MS = 4000, REVEAL_MS = REVEAL_WRONG_MS;
 
 export interface RoomDeps {
   toHost(socketId: string, event: string, data: unknown): void;
