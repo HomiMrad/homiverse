@@ -18,7 +18,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const value = useMemo<I18n>(() => {
     const d = DICT[lang] ?? cs, has = (k: string): k is Key => k in d;
     const t = (k: Key, p?: Params) => (p ? d[k].replace(/\{(\w+)\}/g, (m, x) => (x in p ? String(p[x]) : m)) : d[k]);
-    const named: Record<string, string[]> = { part: ['part6'], area: ['area'], dino: ['dino'], relic: ['relic'], item: ['item', 'legend'], building: ['build'], biome: ['biome'], animal: ['sp'] };
+    const named: Record<string, string[]> = { planet: ['planet'] };
     return {
       lang, setLang, t, l: (x) => x[lang] || x.cs, num: (n) => n.toLocaleString(lang === 'cs' ? 'cs-CZ' : 'en-GB', { maximumFractionDigits: 6 }).replace('-', '−'),
       err: (c) => t(has(`err.${c}`) ? (`err.${c}` as Key) : 'err.unknown'),

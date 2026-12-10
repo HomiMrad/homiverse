@@ -8,53 +8,46 @@ let srv: Srv;
 before(async () => { srv = await startServer(); });
 after(async () => { await srv.close(); });
 
-/** Plays a whole game with bots that behave like a class: most answers right, random choices in the game phase. */
-async function playGame(mode: ModeId, count: number, rounds: number, skill = 0.75) {
-  const h = await host(srv, mode, { quizId: 30, settings: { rounds } });
+/** Plays a whole game with bots that behave like a class: most answers right, at different speeds. */
+async function playGame(mode: ModeId, count: number, rounds: number, o: { skill?: number; teams?: boolean } = {}) {
+  const h = await host(srv, mode, { quizId: 30, settings: { rounds, ...(o.teams === undefined ? {} : { teams: o.teams }) } });
   const ps = await Promise.all(Array.from({ length: count }, (_, i) => player(srv, h.pin, `Hráč ${i + 1}`)));
   await until(() => h.state.players.length === count);
   assert.equal((await h.call('host:next')).ok, true);
   await until(() => ps.every((p) => p.state.phase === 'tutorial'));
   assert.equal((await h.call('host:next')).ok, true);
-  const used = new Set<string>(), problems: string[] = [];
+  const problems: string[] = [];
   for (let r = 1; r <= rounds; r++) {
     await until(() => ps.every((p) => p.state.phase === 'question' && p.state.round === r), 8000, `question ${r}`);
-    const acks = await Promise.all(ps.map((p) => p.call('player:answer', { round: r, answer: Math.random() < skill ? right(srv, h.pin) : wrong(srv, h.pin) })));
+    const acks = await Promise.all(ps.map(async (p, i) => { await wait(i % 7); return p.call('player:answer', { round: r, answer: Math.random() < (o.skill ?? 0.75) ? right(srv, h.pin) : wrong(srv, h.pin) }); }));
     problems.push(...acks.filter((a) => !a.ok).map((a: any) => a.error));
-    await until(() => ps.every((p) => p.state.phase === 'action' && p.state.round === r), 8000, `action ${r}`);
-    await Promise.all(ps.map(async (p) => {
-      for (let i = 0; i < 25; i++) {
-        if (p.state.phase !== 'action' || p.state.round !== r || p.state.me.acted) return;
-        const z = p.state.me.puzzle, open = p.state.me.options.filter((x) => x.enabled);
-        let a;
-        if (z) a = await p.call('player:act', { round: r, option: 'solve', target: srv.rooms.map.get(h.pin)!.byToken(p.token)!.puzzle?.right ?? 0 });
-        else {
-          const real = open.filter((x) => x.id !== 'save'), o = (real.length ? real : open)[Math.floor(Math.random() * (real.length || open.length))];
-          if (!o) { await wait(5); continue; }
-          a = await p.call('player:act', { round: r, option: o.id, target: o.targets?.[Math.floor(Math.random() * o.targets.length)]?.id });
-          if (a.ok) used.add(o.id.split(':')[0]);
-        }
-        if (!a.ok && !['option_gone', 'too_late', 'already_acted'].includes(a.error)) problems.push(a.error);
-        await wait(8);
-      }
-    }));
+    await until(() => ps.every((p) => (p.state.phase === 'reveal' && p.state.round === r) || p.state.round > r || p.state.phase === 'results'), 8000, `reveal ${r}`);
   }
   await until(() => h.state.phase === 'results' && ps.every((p) => p.state.phase === 'results'));
-  return { h, ps, used, problems };
+  return { h, ps, problems };
 }
 
-const EXPECT: Record<ModeId, string[]> = { starforge: ['build'], dino: ['grow', 'scout'], cyber: ['firewall', 'challenge', 'bank', 'audit'], treasure: ['explore', 'buy'], wild: ['invite', 'expand', 'ranger'] };
-for (const m of MODES) test(`${m.id}: 30 players play a full game from lobby to results`, async () => {
-  const { h, ps, used, problems } = await playGame(m.id, 30, 8);
+for (const m of MODES) for (const teams of [false, true]) test(`${m.id}${teams ? ' in teams' : ''}: 30 players play a full game from lobby to results`, async () => {
+  const { h, ps, problems } = await playGame(m.id, 30, 8, { teams });
   assert.deepEqual(problems, []);
-  for (const e of EXPECT[m.id]) assert.ok(used.has(e), `action ${e} was used`);
   const s = h.state;
   assert.equal(s.players.length, 30); assert.equal(s.analytics.questions.length, 8);
   assert.equal(s.analytics.correct + s.analytics.wrong, 240);
   assert.ok(s.players.every((p, i) => !i || s.players[i - 1].score >= p.score), 'sorted by score');
-  for (const p of ps) { const x = s.players.find((y) => y.id === p.state.me.id)!; assert.equal(p.state.me.score, x.score); assert.equal(p.state.me.rank, x.rank); assert.equal(x.correct + x.wrong, 8); }
-  if (m.team) { assert.equal(s.teams!.length, 2); assert.ok(s.teams!.every((t) => t.score > 0 && t.size === 15)); } else assert.ok(s.standing! >= 0 && s.standing! <= 30);
+  assert.ok(s.players[0].score > 0, 'somebody scored');
+  for (const p of ps) { const x = s.players.find((y) => y.id === p.state.me.id)!; assert.equal(p.state.me.score, x.score); assert.equal(p.state.me.rank, x.rank); assert.equal(x.correct + x.wrong, 8); assert.ok(p.state.me.data, 'the phone has its game'); }
+  if (teams) { assert.equal(s.teams!.length, 2); assert.ok(s.teams!.every((t) => t.size === 15)); assert.ok(s.teams!.some((t) => t.score > 0)); assert.ok(ps.every((p) => p.state.me.team !== null)); }
+  else { assert.equal(s.teams, null); assert.ok(ps.every((p) => p.state.me.team === null)); }
+  assert.ok(s.board !== undefined); assert.ok(s.events.length > 0 || m.id === 'homiquiz', 'something happened on the big screen');
   for (const c of [h, ...ps]) c.close();
+});
+
+test('every mode starts solo or in teams as designed, and the host can switch it', async () => {
+  for (const m of MODES) {
+    const h = await host(srv, m.id, { quizId: 30 }); assert.equal(h.state.settings.teams, m.team, m.id); h.close();
+    const h2 = await host(srv, m.id, { quizId: 30, settings: { teams: !m.team } }); assert.equal(h2.state.settings.teams, !m.team, m.id); h2.close();
+  }
+  const h3 = await host(srv, 'homiquiz', { quizId: 30, settings: { teams: 'yes' } as any }); assert.equal(h3.state.settings.teams, false, 'only a real true/false is accepted'); h3.close();
 });
 
 test('50 players fit in one room', async () => {
@@ -62,13 +55,13 @@ test('50 players fit in one room', async () => {
   assert.equal(h.state.players.length, 50); for (const c of [h, ...ps]) c.close();
 });
 
-test('five rooms run at the same time without mixing', async () => {
+test('six rooms run at the same time without mixing', async () => {
   const games = await Promise.all(MODES.map((m) => playGame(m.id, 12, 4)));
-  assert.equal(new Set(games.map((g) => g.h.pin)).size, 5);
+  assert.equal(new Set(games.map((g) => g.h.pin)).size, 6);
   for (const [i, g] of games.entries()) { assert.equal(g.h.state.mode, MODES[i].id); assert.equal(g.h.state.players.length, 12); assert.deepEqual(g.problems, []); for (const c of [g.h, ...g.ps]) c.close(); }
 });
 
-async function inQuestion(mode: ModeId = 'treasure', n = 3, settings = {}) {
+async function inQuestion(mode: ModeId = 'homiquiz', n = 3, settings = {}) {
   const h = await host(srv, mode, { quizId: 30, settings: { rounds: 6, ...settings } }), ps: Client[] = [];
   for (let i = 0; i < n; i++) ps.push(await player(srv, h.pin, `Bot${'ABCDEFGH'[i]}`));
   await h.call('host:next'); await h.call('host:next'); await until(() => ps.every((p) => p.state.phase === 'question'));
@@ -80,7 +73,8 @@ test('a right answer scores, a wrong one does not, harder and faster is worth mo
   await b.call('player:answer', { round: 1, answer: right(srv, h.pin) }); await c.call('player:answer', { round: 1, answer: wrong(srv, h.pin) });
   await until(() => [a, b, c].every((x) => x.state.phase === 'reveal'));
   const L = [a, b, c].map((x) => x.state.me.last!);
-  assert.ok(L[0].points > L[1].points, 'faster is worth more'); assert.ok(L[1].points >= 100); assert.equal(L[2].points, 0); assert.equal(L[2].resource, 0);
+  assert.ok(L[0].gain > L[1].gain, 'faster is worth more'); assert.ok(L[1].gain >= 500); assert.equal(L[2].gain, 0);
+  assert.equal(a.state.me.score, L[0].gain); assert.equal(a.state.me.rank, 1);
   for (const x of [h, a, b, c]) x.close();
 });
 test('second answers, late answers, wrong rounds and malformed answers are refused', async () => {
@@ -97,17 +91,6 @@ test('second answers, late answers, wrong rounds and malformed answers are refus
   assert.equal(h.state.players.length, 2, 'flagged, not punished');
   for (const x of [h, a, b]) x.close();
 });
-test('clicking a game action many times counts once', async () => {
-  const { h, ps: [a, b] } = await inQuestion('treasure', 2);
-  for (const p of [a, b]) await p.call('player:answer', { round: 1, answer: right(srv, h.pin) });
-  await until(() => a.state.phase === 'action');
-  const rs = await Promise.all(Array.from({ length: 8 }, (_, i) => a.call('player:act', { round: 1, option: 'explore', target: String(i) })));
-  assert.equal(rs.filter((r) => r.ok).length, 1);
-  assert.equal((await b.call('player:act', { round: 1, option: 'buy:museum' })).ok, false, 'cannot buy without coins');
-  assert.equal((await b.call('player:act', { round: 1, option: 'explore', target: '99' })).ok, false);
-  await until(() => a.state.me.data.tiles.filter(Boolean).length === 1);
-  for (const x of [h, a, b]) x.close();
-});
 test('the right answer never reaches phones before the reveal', async () => {
   const { h, ps: [a, b] } = await inQuestion('wild', 2);
   a.keep = true; await a.call('player:answer', { round: 1, answer: wrong(srv, h.pin) }); await until(() => a.state.me.answered);
@@ -118,11 +101,11 @@ test('the right answer never reaches phones before the reveal', async () => {
 test('a dropped phone comes back with its score, and the class does not wait for it', async () => {
   const { h, ps: [a, b] } = await inQuestion('treasure', 2);
   for (const p of [a, b]) await p.call('player:answer', { round: 1, answer: right(srv, h.pin) });
-  await until(() => a.state.phase === 'action'); const before = a.state.me;
+  await until(() => a.state.phase === 'reveal'); const before = a.state.me;
   a.close(); await until(() => h.state.players.find((p) => p.id === before.id)?.connected === false);
-  await b.call('player:act', { round: 1, option: 'save' }); await until(() => b.state.round === 2);
+  await until(() => b.state.round === 2 && b.state.phase === 'question');
   const a2 = new Client(srv.base); assert.equal((await a2.call('player:resume', { pin: h.pin, token: a.token })).ok, true);
-  await until(() => a2.state); assert.equal(a2.state.me.id, before.id); assert.equal(a2.state.me.correct, 1); assert.ok(a2.state.me.score >= before.score); assert.equal(a2.state.me.resource, before.resource);
+  await until(() => a2.state); assert.equal(a2.state.me.id, before.id); assert.equal(a2.state.me.correct, 1); assert.ok(before.score > 0); assert.equal(a2.state.me.score, before.score); assert.equal(a2.state.me.data.tiles, before.data.tiles);
   assert.equal(a2.state.phase, 'question'); assert.ok(a2.state.remainingMs! > 0);
   assert.equal((await a2.call('player:answer', { round: 2, answer: right(srv, h.pin) })).ok, true);
   const x = new Client(srv.base); assert.equal((await x.call('player:resume', { pin: h.pin, token: 'guess' })).ok, false);
@@ -145,42 +128,28 @@ test('pause stops the clock and answers, resume continues, skip and end work', a
   await h.call('host:pause'); await until(() => a.state.paused); const left = a.state.remainingMs!;
   await wait(2500); assert.equal(h.state.phase, 'question'); assert.equal((await a.call('player:answer', { round: 1, answer: 0 })).ok, false);
   await h.call('host:continue'); await until(() => !a.state.paused); assert.ok(Math.abs(a.state.remainingMs! - left) < 60);
-  await h.call('host:next'); await until(() => a.state.phase === 'reveal'); await h.call('host:next'); await until(() => a.state.phase === 'action');
-  await h.call('host:next'); await until(() => a.state.round === 2); await h.call('host:end'); await until(() => a.state.phase === 'results');
+  await h.call('host:next'); await until(() => a.state.phase === 'reveal'); await h.call('host:pause'); await wait(400); assert.equal(a.state.phase, 'reveal', 'a pause also holds the result');
+  await h.call('host:continue'); await h.call('host:next'); await until(() => a.state.round === 2 && a.state.phase === 'question'); await h.call('host:end'); await until(() => a.state.phase === 'results');
   assert.equal(h.state.analytics.questions.length, 1); for (const c of [h, a, b]) c.close();
 });
 test('timers belong to the server: a silent class still moves on', async () => {
   const { h, ps } = await inQuestion('wild', 2); await until(() => h.state.round === 2, 12000, 'round 2 without any clicks'); assert.equal(h.state.analytics.questions[0].none, 2); for (const c of [h, ...ps]) c.close();
 });
-test('storm: wrong answers cost hearts, out players still play and can return', async () => {
-  const { h, ps: [a, b] } = await inQuestion('treasure', 2, { rounds: 15 }); const room = srv.rooms.map.get(h.pin)!; let sawOut = false, back = false;
-  for (let r = 1; r <= 11; r++) {
-    await until(() => a.state.phase === 'question' && a.state.round === r && b.state.round === r && b.state.phase === 'question', 8000, `q${r}`);
-    const me = room.byToken(a.token)!; await a.call('player:answer', { round: r, answer: sawOut ? right(srv, h.pin) : wrong(srv, h.pin) }); await b.call('player:answer', { round: r, answer: right(srv, h.pin) });
-    await until(() => a.state.phase !== 'question'); if (me.out) sawOut = true; if (sawOut && !me.out) back = true; if (r === 3) assert.equal(me.hearts, 2);
-    await until(() => h.state.phase === 'reveal' || h.state.phase === 'action'); if (h.state.phase === 'reveal') await h.call('host:next'); await until(() => h.state.phase === 'action'); await h.call('host:next');
-  }
-  assert.ok(sawOut, 'was out after three storms'); assert.ok(back, 'returned after two right answers'); assert.equal(room.byToken(b.token)!.hearts, 3); for (const c of [h, a, b]) c.close();
-});
-test('cyber: a solved challenge switches a shield off, the victim can trace it', async () => {
-  const { h, ps: [a, b] } = await inQuestion('cyber', 2); const room = srv.rooms.map.get(h.pin)!, A = room.byToken(a.token)!, B = room.byToken(b.token)!; B.data.layers = 0;
-  for (const p of [a, b]) await p.call('player:answer', { round: 1, answer: right(srv, h.pin) }); await until(() => a.state.phase === 'action');
-  assert.equal((await a.call('player:act', { round: 1, option: 'challenge', target: B.id })).ok, true); await until(() => a.state.me.puzzle); assert.equal('right' in a.state.me.puzzle!, false, 'solution stays on the server');
-  await a.call('player:act', { round: 1, option: 'solve', target: A.puzzle!.right }); assert.equal(B.data.down, true); assert.ok(A.data.vault >= 120);
-  await b.call('player:act', { round: 1, option: 'save' }); await until(() => b.state.round === 2); assert.equal(b.state.me.data.down, true); assert.doesNotMatch(JSON.stringify(b.state.me.data), new RegExp(A.id));
-  B.res = 5; for (const p of [a, b]) await p.call('player:answer', { round: 2, answer: right(srv, h.pin) }); await until(() => b.state.phase === 'action' && b.state.round === 2); assert.equal(B.data.down, false, 'shield is back after one question');
-  const v = B.data.vault; assert.equal((await b.call('player:act', { round: 2, option: 'investigate', target: A.id })).ok, true); assert.equal(B.data.vault, v + 100); for (const c of [h, a, b]) c.close();
-});
-test('uneven teams are fair: one against three can finish the station too', async () => {
-  const { h, ps } = await inQuestion('starforge', 4); const room = srv.rooms.map.get(h.pin)!; assert.deepEqual(room.teams.map((t) => t.size), [2, 2]);
-  const need = room.teams[0].data.need.core; assert.ok(need > 0); for (const c of [h, ...ps]) c.close();
-  const h2 = await host(srv, 'starforge', { quizId: 30 }), four = await Promise.all([0, 1, 2, 3].map((i) => player(srv, h2.pin, `Tým ${i}`))); const mover = h2.state.players.find((p) => p.team === 0)!;
-  assert.equal((await h2.call('host:team', { id: mover.id })).ok, true); await h2.call('host:next'); await h2.call('host:next'); await until(() => four[0].state.phase === 'question'); const t = srv.rooms.map.get(h2.pin)!.teams;
-  const sum = (d: any) => Object.values(d.need as Record<string, number>).reduce((x, y) => x + y, 0); assert.ok(Math.abs(sum(t[1].data) / sum(t[0].data) - 3) < 0.5); for (const c of [h2, ...four]) c.close();
+test('teams: the host can move a player in the lobby, a team cannot be empty, a late joiner goes to the smaller team', async () => {
+  const h = await host(srv, 'starforge', { quizId: 30 }), four = await Promise.all([0, 1, 2, 3].map((i) => player(srv, h.pin, `Tým ${i}`)));
+  await until(() => h.state.players.length === 4); assert.deepEqual([0, 1].map((t) => h.state.players.filter((p) => p.team === t).length), [2, 2]);
+  const t0 = h.state.players.filter((p) => p.team === 0);
+  for (const p of t0) assert.equal((await h.call('host:team', { id: p.id })).ok, true);
+  await until(() => h.state.players.every((p) => p.team === 1)); assert.deepEqual(await h.call('host:next'), { ok: false, error: 'empty_team' });
+  assert.equal((await h.call('host:team', { id: t0[0].id })).ok, true); await until(() => h.state.players.filter((p) => p.team === 0).length === 1);
+  await h.call('host:next'); await h.call('host:next'); await until(() => four[0].state.phase === 'question');
+  assert.equal((await h.call('host:team', { id: t0[0].id })).ok, false, 'teams are fixed once the game runs');
+  const late = await player(srv, h.pin, 'Pozdě'); assert.equal(late.state.me.team, 0); await until(() => h.state.teams![0].size === 2);
+  for (const c of [h, late, ...four]) c.close();
 });
 test('late joiner waits for the next question; late join can be switched off; room can be locked', async () => {
   const { h, ps } = await inQuestion('wild', 2); const late = await player(srv, h.pin, 'Pozdě'); assert.equal(late.state.me.answered, true);
-  for (const p of ps) await p.call('player:answer', { round: 1, answer: 0 }); await h.call('host:next'); await until(() => h.state.phase !== 'question'); await h.call('host:lock', { on: true }); await assert.rejects(player(srv, h.pin, 'Zamčeno'), /room_locked/);
+  for (const p of ps) await p.call('player:answer', { round: 1, answer: 0 }); await until(() => h.state.phase !== 'question'); await h.call('host:lock', { on: true }); await assert.rejects(player(srv, h.pin, 'Zamčeno'), /room_locked/);
   const g2 = await inQuestion('wild', 1, { lateJoin: false }); await assert.rejects(player(srv, g2.h.pin, 'Nikdy'), /game_started/); for (const c of [h, late, ...ps, g2.h, ...g2.ps]) c.close();
 });
 test('skipping the tutorial only marks the player ready, the teacher starts', async () => {

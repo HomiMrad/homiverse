@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
-import { DEFAULT_SETTINGS, MODES } from '../shared/modes.ts';
+import { DEFAULT_SETTINGS, defaultTeams, MODES } from '../shared/modes.ts';
 import type { Ack, ModeId, Question, RoomSettings } from '../shared/types.ts';
 import { getQuestions, getQuiz } from './content.ts';
 import type { Db } from './db.ts';
@@ -11,13 +11,13 @@ import { log } from './log.ts';
 const MAX_ROOMS = Number(process.env.MAX_ROOMS ?? 300);
 const HOST_AWAY_PAUSE = 15_000, EMPTY_CLOSE = 20 * 60_000, OLD_CLOSE = 4 * 3600_000;
 
-function settings(x: any, questions: number): RoomSettings {
+function settings(x: any, questions: number, mode: ModeId): RoomSettings {
   const pick = <T,>(v: unknown, ok: readonly T[], d: T) => (ok.includes(v as T) ? (v as T) : d), D = DEFAULT_SETTINGS;
   const b = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
   return {
     rounds: Number.isInteger(x?.rounds) ? Math.min(questions, Math.max(1, x.rounds)) : Math.min(questions, D.rounds),
     shuffle: b(x?.shuffle, D.shuffle), speedBonus: b(x?.speedBonus, D.speedBonus), timeFactor: pick(x?.timeFactor, [1, 1.5, 2], D.timeFactor),
-    actionSeconds: pick(x?.actionSeconds, [15, 20, 30, 45], D.actionSeconds), autoAdvance: b(x?.autoAdvance, D.autoAdvance), chat: b(x?.chat, D.chat), lateJoin: b(x?.lateJoin, D.lateJoin), locked: false,
+    teams: b(x?.teams, defaultTeams(mode)), autoAdvance: b(x?.autoAdvance, D.autoAdvance), chat: b(x?.chat, D.chat), lateJoin: b(x?.lateJoin, D.lateJoin), locked: false,
   };
 }
 const DIFF = { easy: 0, medium: 1, hard: 2 };
@@ -59,7 +59,7 @@ export class Rooms {
     const quiz = await getQuiz(this.db, x.quizId);
     if (!quiz?.published || !quiz.questionCount) return { ok: false, error: 'no_quiz' };
     const all = (await getQuestions(this.db, quiz.id)).filter((q) => ['choice', 'truefalse', 'number'].includes(q.type));
-    const s = settings(x.settings, all.length), pin = this.newPin();
+    const s = settings(x.settings, all.length, x.mode as ModeId), pin = this.newPin();
     const deps: RoomDeps = {
       timeScale: this.timeScale,
       toHost: (id, e, d) => this.io.to(id).emit(e, d), toPlayer: (id, e, d) => this.io.to(id).emit(e, d),
@@ -144,7 +144,6 @@ export class Rooms {
     player('player:avatar', (r, p, x) => r.setAvatar(p, x?.avatar));
     player('player:chat', (r, p, x) => r.chat(p, x?.msg));
     player('player:answer', (r, p, x) => r.answer(p, x?.round, x?.answer));
-    player('player:act', (r, p, x) => r.act(p, x?.round, x?.option, x?.target));
     player('player:leave', (r, p) => { r.quit(p); s.data.room = null; s.data.role = null; return { ok: true }; });
     s.on('disconnect', () => { const r = this.room(s); if (r) r.leaveSocket(s.id); });
   }

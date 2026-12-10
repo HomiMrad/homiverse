@@ -1,78 +1,154 @@
-import { useId, type ReactNode } from 'react';
-import { BIOMES, DINO_AREAS, DINO_MAX_LEVEL, DINOS, SPECIES, STATION } from '../../../shared/modes.ts';
-import type { ModeId } from '../../../shared/types.ts';
-import { Animal, Dino, Icon } from '../components/Creatures.tsx';
+import type { ReactNode } from 'react';
+import { LOCKS, nextSpecial, planetAt, PLANETS } from '../../../shared/modes.ts';
+import type { HostSnapshot, ModeId, PlayerSnapshot, PublicPlayer, Snapshot } from '../../../shared/types.ts';
+import { Avatar } from '../components/Avatar.tsx';
+import { Animal, Dino, Icon, UNIT_ICON } from '../components/Creatures.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import type { Key } from '../i18n/cs.ts';
 
-const TEAM_COLORS = [['#FF8A5C', '#FFD0B8'], ['#5CC8FF', '#C5ECFF']];
+export const teamKey = (m: ModeId, t: number) => `team.${m}.${t}` as Key;
+const PACK_ANIMAL = ['lynx', 'arcticfox'];
+const RANK_COLORS = ['#FFC629', '#C7D3E0', '#E6A05C', '#B79CFF', '#5CF2D6'];
+const pct = (n: number, of: number) => `${Math.max(0, Math.min(100, (100 * n) / Math.max(1, of)))}%`;
 
-// ───────────── Starforge ─────────────
-const STATION_ART: Record<string, (c: string, l: string) => ReactNode> = {
-  solar: (c, l) => <><path d="M150 138h-22M250 138h22" stroke={l} strokeWidth="6" /><g fill="#3B6BFF" stroke={l} strokeWidth="2.500"><path d="M28 108h100v60H28zM272 108h100v60H272z" /><path d="M61 108v60M95 108v60M28 138h100M305 108v60M339 108v60M272 138h100" fill="none" /></g><path d="M28 108h8v60h-8zM364 108h8v60h-8z" fill={c} /></>,
-  habitat: (c, l) => <><ellipse cx="200" cy="138" rx="78" ry="24" fill="none" stroke={c} strokeWidth="17" /><g fill={l}>{[130, 152, 178, 222, 248, 270].map((x) => <circle key={x} cx={x} cy={x === 130 || x === 270 ? 147 : x === 152 || x === 248 ? 156 : 161} r="3.800" />)}</g></>,
-  lab: (c, l) => <><path d="M188 176h24v18h-24z" fill="#8FA3B8" /><path d="M162 194h76l-10 38h-56z" fill={l} /><path d="M169 204h62v10h-62z" fill="#27316B" /><circle cx="200" cy="232" r="9" fill={c} /></>,
-  dock: (c, l) => <><path d="M232 158l34 26" stroke="#8FA3B8" strokeWidth="11" /><rect x="260" y="176" width="54" height="26" rx="9" fill={c} /><rect x="298" y="182" width="22" height="14" rx="3" fill="#27316B" /><path d="M266 189h22" stroke={l} strokeWidth="4" strokeLinecap="round" /></>,
-  beacon: (c, l) => <><path d="M200 92V42M186 92l14-30 14 30" stroke="#C7D3E0" strokeWidth="5" fill="none" /><path d="M174 36a27 27 0 0152 0z" fill={l} /><circle cx="200" cy="30" r="9" fill={c} className="pulse" /></>,
-  core: (c, l) => <><rect x="168" y="92" width="64" height="88" rx="30" fill="#E8EEF6" /><rect x="168" y="124" width="64" height="26" fill={c} /><circle cx="200" cy="137" r="14" fill="#27316B" /><circle cx="200" cy="137" r="8" fill={l} /></>,
-};
-export function Station({ data, team }: { data: any; team: 0 | 1 }) {
-  const id = useId(), [c, l] = TEAM_COLORS[team], { t } = useI18n();
-  return <svg viewBox="0 0 400 250" className="scene-svg" role="img" aria-label={STATION.map((s) => `${t(`part6.${s.id}`)} ${Math.round(Math.min(1, data.parts[s.id] / data.need[s.id]) * 100)} %`).join(', ')}>
-    {[...STATION].reverse().map((s) => { const r = Math.min(1, data.parts[s.id] / data.need[s.id]); return <g key={s.id}><g className="blueprint">{STATION_ART[s.id]('none', 'none')}</g>{r > 0 && <><clipPath id={`${id}${s.id}`}><rect x="0" width="400" y={250 - 250 * r} height={250 * r} className="grow" /></clipPath><g clipPath={r < 1 ? `url(#${id}${s.id})` : undefined} opacity={r < 1 ? 0.75 : 1}>{STATION_ART[s.id](c, l)}</g></>}</g>; })}
-    {data.finished && <g className="sparks" fill="#FFE27A">{[[60, 50], [340, 60], [110, 220], [320, 226], [140, 30], [260, 24]].map(([x, y]) => <path key={x} d={`M${x} ${y - 11}l3 8 8 3-8 3-3 8-3-8-8-3 8-3z`} />)}</g>}
-  </svg>;
-}
-
-// ───────────── Dino Dominion ─────────────
-const DINO_POS = [[18, 176, 70], [250, 200, 84], [112, 150, 88], [276, 96, 112], [26, 20, 92], [150, 70, 118]];
-export function Valley({ data, team }: { data: any; team: 0 | 1 }) {
-  const { t } = useI18n(), lv = data.levels, hill = team ? ['#C9774A', '#A8573A', '#E6A05C'] : ['#7DB84A', '#4F9440', '#A8D468'];
-  return <svg viewBox="0 0 400 280" className="scene-svg" role="img" aria-label={`${DINO_AREAS.map((a) => `${t(`area.${a}`)} ${lv[a]}/${DINO_MAX_LEVEL}`).join(', ')}. ${data.dinos.map((d: string) => t(`dino.${d}` as Key)).join(', ')}`}>
-    <rect width="400" height="280" rx="22" fill={team ? '#FFCFA3' : '#CFF0E4'} /><circle cx={team ? 70 : 330} cy="46" r="22" fill="#FFE27A" /><path d="M150 180L206 62h30L300 180z" fill={hill[1]} opacity=".75" /><path d="M206 62q15 9 30 0l6 14q-8 12-12 0-7 18-13 2-6 8-11-4z" fill="#FF5C3A" /><g className="smoke" fill="#fff" opacity=".7"><circle cx="222" cy="46" r="9" /><circle cx="232" cy="32" r="12" /><circle cx="222" cy="14" r="8" /></g>
-    <path d="M0 170Q90 130 200 168T400 156V258a22 22 0 01-22 22H22a22 22 0 01-22-22z" fill={hill[2]} /><path d="M0 212Q120 180 230 212T400 204V258a22 22 0 01-22 22H22a22 22 0 01-22-22z" fill={hill[0]} />
-    {lv.water > 0 && <ellipse className="grow" cx="196" cy="246" rx={26 + lv.water * 15} ry={7 + lv.water * 3.2} fill="#49A9D3" stroke="#BFE6FA" strokeWidth="3" />}
-    {Array.from({ length: lv.flora * 2 }, (_, i) => { const x = [14, 376, 52, 342, 92, 306, 130, 268, 34, 358, 74, 322][i], y = [214, 200, 232, 228, 206, 206, 226, 222, 258, 256, 262, 260][i]; return <path key={i} className="pop" d={`M${x} ${y}q-2-16 2-28M${x + 2} ${y - 26}q-14-5-17 5M${x + 2} ${y - 26}q14-6 18 4M${x + 2} ${y - 26}q-7-11-14-10M${x + 2} ${y - 26}q5-11 13-10`} stroke="#1F7A45" strokeWidth="4" fill="none" strokeLinecap="round" />; })}
-    {Array.from({ length: lv.nest }, (_, i) => <g key={i} className="pop" transform={`translate(${[60, 330, 100, 296, 28, 366][i]} ${[190, 182, 180, 178, 196, 190][i]})`}><ellipse cx="0" cy="-5" rx="6" ry="8" fill="#FFF3DC" stroke="#C98B4A" /><ellipse cx="9" cy="-4" rx="6" ry="8" fill="#FFE27A" stroke="#C98B4A" /><path d="M-11 0h31q-4 10-15.500 10T-11 0z" fill="#8A5A33" /></g>)}
-    {DINOS.map((d, i) => data.dinos.includes(d.id) && <foreignObject key={d.id} x={DINO_POS[i][0]} y={DINO_POS[i][1]} width={DINO_POS[i][2]} height={DINO_POS[i][2]} className="pop"><Dino id={d.id} size={DINO_POS[i][2]} /></foreignObject>)}
-    {data.relics.map((r: string, i: number) => <foreignObject key={r} x={12 + i * 34} y={team ? 12 : 12} width="32" height="32" className="pop"><Icon id={r} size={30} /></foreignObject>)}
-  </svg>;
-}
-
-// ───────────── Cyber Vault ─────────────
-const hex = (r: number) => Array.from({ length: 6 }, (_, i) => `${100 + r * Math.sin((i * Math.PI) / 3)},${100 - r * Math.cos((i * Math.PI) / 3)}`).join(' ');
-export function Vault({ data }: { data: any }) {
+/** A number with the icon of what the mode counts. */
+export function Unit({ mode, n, size = 22 }: { mode: ModeId; n: number; size?: number }) {
   const { t, num } = useI18n();
-  return <svg viewBox="0 0 200 200" className={`scene-svg vault ${data.down ? 'down' : ''}`} role="img" aria-label={`${data.down ? t('cy.down') : t('cy.layers', { n: data.layers })}. ${t('cy.vault')}: ${num(data.vault)}`}>
-    <g stroke="#1F6F78" strokeWidth="1" opacity=".6">{[20, 60, 100, 140, 180].map((x) => <path key={x} d={`M${x} 0v200M0 ${x}h200`} />)}</g>
-    {[1, 2, 3].map((n) => <polygon key={n} points={hex(52 + n * 13)} fill="none" strokeWidth={n <= data.layers ? 6 : 2} stroke={data.down ? '#FF5C6B' : n <= data.layers ? '#5CF2D6' : '#2F5560'} strokeDasharray={n <= data.layers ? undefined : '5 6'} className={n <= data.layers ? 'ring' : ''} />)}
-    <polygon points={hex(52)} fill="#12323C" stroke="#8FF7E5" strokeWidth="3" /><circle cx="100" cy="88" r="17" fill="none" stroke="#FFC629" strokeWidth="5" /><g className="dial" stroke="#FFC629" strokeWidth="5" strokeLinecap="round"><path d="M100 67v42M79 88h42" /></g><circle cx="100" cy="88" r="6" fill="#FFC629" /><text x="100" y="131" textAnchor="middle" fill="#fff" fontSize="18" fontWeight="800">{num(data.vault)}</text>
-    {data.down && <path d="M112 8L84 52h18l-12 34 40-48h-20l14-30z" fill="#FF5C6B" opacity=".9" />}
-  </svg>;
+  return <span className="unit"><Icon id={UNIT_ICON[mode]} size={size} /><span className="sr">{t(`unit.${mode}`)}: </span><b>{num(n)}</b></span>;
+}
+export function Moved({ n }: { n: number }) {
+  const { t } = useI18n();
+  if (!n) return null;
+  return <span className={`moved ${n > 0 ? 'up' : 'down'}`}><span aria-hidden>{n > 0 ? '▲' : '▼'}{Math.abs(n)}</span><span className="sr">{t(n > 0 ? 'pg.up' : 'pg.down', { n: Math.abs(n) })}</span></span>;
+}
+export function TeamScore({ s, mine }: { s: Snapshot; mine?: 0 | 1 | null }) {
+  const { t, num } = useI18n();
+  if (!s.teams) return null;
+  return <div className="team-score">{([0, 1] as const).map((n) => <p key={n} className={`team-head t${n} ${mine === n ? 'mine' : ''}`}><b>{t(teamKey(s.mode, n))}</b><span>{num(s.teams![n].score)}</span></p>)}</div>;
 }
 
-// ───────────── Treasure Frontier ─────────────
-export function Island({ data, pick }: { data: any; pick?: (i: number) => void }) {
-  const { t } = useI18n();
-  return <div className="island"><div className="island-grid">{data.tiles.map((x: string | null, i: number) => {
-    const label = x ? t(`item.${x}` as Key) : `${t('pg.pickTile')} ${i + 1}`, cls = `tile ${x ? 'open' : ''} ${data.hint === i ? 'hint' : ''}`, inner = x ? <Icon id={x} size={30} /> : data.hint === i ? <Icon id="map" size={22} /> : <svg viewBox="0 0 40 40" width="24" aria-hidden><path d={['M20 6l12 26H8z', 'M8 30q6-22 12-14t12 14z', 'M20 4a9 9 0 014 17v11h-8V21A9 9 0 0120 4z'][i % 3]} fill="#2F8A45" opacity=".85" /></svg>;
-    return pick && !x ? <button key={i} type="button" className={cls} aria-label={label} onClick={() => pick(i)}>{inner}</button> : <span key={i} className={cls} role="img" aria-label={label}>{inner}</span>;
-  })}</div><div className="island-row">{data.buildings.map((b: string) => <span key={b} role="img" aria-label={t(`build.${b}` as Key)} title={t(`build.${b}` as Key)} className="pop"><Icon id={b} size={34} /></span>)}{data.legends.map((b: string) => <span key={b} role="img" aria-label={t(`legend.${b}` as Key)} title={t(`legend.${b}` as Key)} className="pop legend"><Icon id={b} size={34} /></span>)}</div></div>;
+// ───────────── HomiQuiz ─────────────
+function Leaders({ players, mode, n }: { players: PublicPlayer[]; mode: ModeId; n: number }) {
+  return <ol className="leaders">{players.slice(0, n).map((p) => <li key={p.id} className={p.team === null ? '' : `t${p.team}`}><b className="rank">{p.rank}</b><Avatar a={p.avatar} size={44} scene={false} /><span className="nick">{p.nick}</span><Moved n={p.moved} /><Unit mode={mode} n={p.score} /></li>)}</ol>;
 }
 
-// ───────────── Wild Kingdom ─────────────
-const BIOME_ART: Record<string, ReactNode> = {
-  meadow: <><path d="M0 0h200v110H0z" fill="#BFE9FF" /><path d="M0 50q60-24 110-4t90-6v70H0z" fill="#9AD45C" /><path d="M0 80q80-18 200 0v30H0z" fill="#6DB83E" /><g fill="#F277A8"><circle cx="24" cy="92" r="4" /><circle cx="172" cy="96" r="4" /></g><g fill="#FFC629"><circle cx="50" cy="100" r="4" /><circle cx="148" cy="84" r="3.500" /></g></>, wetland: <><path d="M0 0h200v110H0z" fill="#CDEBE4" /><path d="M0 50h200v60H0z" fill="#5FB3B8" /><path d="M0 46q50-16 100 0t100 0v12q-100 14-200 0z" fill="#8CC08A" /><path d="M14 84V38M22 90V48M184 86V36M176 92V50" stroke="#4E7A3A" strokeWidth="3" /><path d="M11 38h6v12h-6zM181 36h6v12h-6z" fill="#7A4A22" /></>,
-  forest: <><path d="M0 0h200v110H0z" fill="#FFE3B0" /><g fill="#D9772E"><path d="M24 8l22 64H2zM176 4l24 68h-48z" /></g><g fill="#B4501E"><path d="M66 22l18 52H48zM134 18l18 56h-36z" /></g><path d="M0 70q100-14 200 0v40H0z" fill="#A86B2E" /></>, polar: <><path d="M0 0h200v110H0z" fill="#2E3F7F" /><path d="M0 26Q50 2 100 20T200 12V26Q150 34 100 32T0 42z" fill="#5CF2B0" opacity=".55" /><path d="M0 66l40-34 30 26 36-32 44 36 26-18 24 20v46H0z" fill="#CFE6F7" /><path d="M0 82q100-14 200 0v28H0z" fill="#fff" /></>,
-};
-export function Sanctuary({ data, season }: { data: any; season?: string | null }) {
+// ───────────── Starforge: Rocket Race ─────────────
+function Planets({ compact }: { compact?: boolean }) {
   const { t } = useI18n();
-  return <div className="sanctuary">{BIOMES.map((b) => { const lv = data.levels[b], mine = [...SPECIES[b].common, SPECIES[b].rare].filter((a) => data.animals.includes(a)), open = lv > 0 || mine.length > 0; return <div key={b} className={`biome ${open ? '' : 'shut'} ${season === b ? 'season' : ''}`} role="img" aria-label={`${t(`biome.${b}`)} ${lv}/3. ${mine.map((a) => t(`sp.${a}` as Key)).join(', ')}`}><svg viewBox="0 0 200 110" preserveAspectRatio="xMidYMid slice" aria-hidden>{BIOME_ART[b]}</svg><span className="biome-name">{t(`biome.${b}`)} {lv}/3</span><div className="biome-animals">{mine.map((a) => <span key={a} className={`pop ${a === SPECIES[b].rare ? 'rare' : ''}`}><Animal id={a} size={46} /></span>)}</div></div>; })}</div>;
+  return <div className="planets" aria-hidden>{PLANETS.map((p, i) => <span key={p} className={`orb pl-${p}`} style={{ left: pct(i + 1, PLANETS.length) }}><i />{!compact && <small>{t(`planet.${p}`)}</small>}</span>)}</div>;
+}
+function Race({ s, compact }: { s: HostSnapshot; compact?: boolean }) {
+  const { t, num } = useI18n(), b = s.board as { track: number; racers: { id: string; dist: number; landed: number }[] }, at = new Map(b.racers.map((r) => [r.id, r]));
+  if (s.teams) return <div className={`race teams ${compact ? 'compact' : ''}`} role="img" aria-label={([0, 1] as const).map((n) => `${t(teamKey(s.mode, n))}: ${num(s.teams![n].data.dist)} / ${num(b.track)}`).join(', ')}><Planets compact={compact} />
+    {([0, 1] as const).map((n) => <div key={n} className={`lane t${n}`}><span className="lane-name">{t(teamKey(s.mode, n))}</span>{s.players.filter((p) => p.team === n).map((p) => <i key={p.id} className="dot" style={{ left: pct(at.get(p.id)?.dist ?? 0, b.track) }} />)}<span className="rocket big" style={{ left: pct(s.teams![n].data.dist, b.track) }}><Icon id="rocket" size={compact ? 40 : 64} /></span></div>)}</div>;
+  const lanes = s.players.slice(0, compact ? 3 : 5), rest = s.players.slice(lanes.length);
+  return <div className={`race ${compact ? 'compact' : ''}`} role="img" aria-label={lanes.map((p) => `${p.rank}. ${p.nick} ${num(p.score)}`).join(', ')}><Planets compact={compact} />
+    {lanes.map((p) => { const r = at.get(p.id); return <div key={p.id} className={`lane ${r?.landed ? 'landed' : ''}`}><span className="lane-name">{p.rank}. {p.nick}</span><span className="rocket" style={{ left: pct(r?.dist ?? 0, b.track) }}><Icon id="rocket" size={compact ? 26 : 34} /><Avatar a={p.avatar} size={compact ? 30 : 40} scene={false} /></span></div>; })}
+    {rest.length > 0 && <div className="lane pack">{rest.map((p) => <i key={p.id} className="dot" style={{ left: pct(at.get(p.id)?.dist ?? 0, b.track) }} />)}</div>}</div>;
+}
+function MyRace({ s }: { s: PlayerSnapshot }) {
+  const { t, num } = useI18n(), d = s.me.data, team = s.teams && s.me.team !== null ? s.teams[s.me.team].data : null;
+  return <div className="my-race"><div className="race mini" aria-hidden><Planets compact /><div className="lane">{d.behind && <i className="dot" style={{ left: pct(d.dist - d.behind.gap, d.track) }} />}{d.ahead && <i className="dot ahead" style={{ left: pct(d.dist + d.ahead.gap, d.track) }} />}<span className="rocket" style={{ left: pct(d.dist, d.track) }}><Icon id="rocket" size={34} /></span></div>{team && <div className="lane"><span className={`rocket team t${s.me.team}`} style={{ left: pct(team.dist, team.track) }}><Icon id="rocket" size={26} /></span></div>}</div>
+    <p className="big-line">{d.landed ? t('sf.landedYou') : !d.ahead ? t('sf.leading') : t('sf.ahead', { nick: d.ahead.nick, n: num(d.ahead.gap) })}</p>
+    {!d.landed && <p>{t('sf.toGo', { n: num(d.track - d.dist) })}</p>}{d.behind && <p>{t('sf.behind', { nick: d.behind.nick, n: num(d.behind.gap) })}</p>}
+    <p className="small-info">{PLANETS[planetAt(d.dist, d.track) - 1] ? t(`planet.${PLANETS[planetAt(d.dist, d.track) - 1]}`) : ''}</p></div>;
+}
+
+// ───────────── Dino Dominion: Egg Rush ─────────────
+function Eggs({ n, max = 14 }: { n: number; max?: number }) {
+  const { num } = useI18n();
+  return <span className="eggs" aria-hidden>{Array.from({ length: Math.min(n, max) }, (_, i) => <Icon key={i} id="egg" size={22} />)}{n > max && <b>+{num(n - max)}</b>}</span>;
+}
+function Trex({ s, host }: { s: Snapshot; host?: boolean }) {
+  const { t, num } = useI18n(), now = !!s.question?.special, eaten = host ? (s as HostSnapshot).board?.eaten : null, left = nextSpecial(s.round, s.rounds);
+  if (now) return <p className="trex now" role="status"><Dino id="thunderking" size={host ? 90 : 80} /><b>{s.phase === 'reveal' && host && eaten !== null ? `${t('dn.trexNow')} ${t('log.dn.trex', { n: num(eaten) })}` : t('dn.trexNow')}</b></p>;
+  return <p className="trex"><Dino id="thunderking" size={host ? 60 : 46} /><span>{left === null ? t('dn.trexNone') : left === 1 ? t('dn.trexNext') : t('dn.trexIn', { n: left })}</span></p>;
+}
+function Nests({ s, compact }: { s: HostSnapshot; compact?: boolean }) {
+  const { t, num } = useI18n();
+  return <div className={`nests ${compact ? 'compact' : ''}`}><Trex s={s} host />
+    {s.teams ? <div className="two">{([0, 1] as const).map((n) => <div key={n} className={`nest big t${n}`}><h3>{t(teamKey(s.mode, n))}</h3><Eggs n={s.teams![n].data.eggs} max={compact ? 10 : 30} /><p>{t('dn.nest', { n: num(s.teams![n].data.eggs) })}</p></div>)}</div>
+      : <ol className="nest-list">{s.players.slice(0, compact ? 4 : 6).map((p) => <li key={p.id} className="nest"><Avatar a={p.avatar} size={compact ? 36 : 54} scene={false} /><span className="nick">{p.rank}. {p.nick}</span><Eggs n={p.score} max={8} /><Unit mode="dino" n={p.score} /></li>)}</ol>}</div>;
+}
+function MyNest({ s }: { s: PlayerSnapshot }) {
+  const { t, num } = useI18n(), d = s.me.data;
+  return <div className="my-nest"><div className="nest"><Eggs n={d.eggs} max={20} /></div><p className="big-line">{t('dn.nest', { n: num(d.eggs) })}</p><Trex s={s} /></div>;
+}
+
+// ───────────── Cyber Vault: Heist ─────────────
+export function Locks({ n, size = 30 }: { n: number; size?: number }) {
+  const { t } = useI18n();
+  return <span className="locks" role="img" aria-label={t('cy.locks', { n })}>{Array.from({ length: LOCKS }, (_, i) => <Icon key={i} id={i < n ? 'unlock' : 'lock'} size={size} />)}</span>;
+}
+function VaultDoor({ open, size = 200 }: { open: number; size?: number }) {
+  return <svg viewBox="0 0 200 200" width={size} height={size} className="vault-door" aria-hidden><circle cx="100" cy="100" r="92" fill="#12323C" stroke="#5CF2D6" strokeWidth="6" /><circle cx="100" cy="100" r="64" fill="#0B222B" stroke="#1F6F78" strokeWidth="4" />
+    {Array.from({ length: LOCKS }, (_, i) => { const a = (i / LOCKS) * Math.PI * 2 - Math.PI / 2, x = 100 + 78 * Math.cos(a), y = 100 + 78 * Math.sin(a); return <circle key={i} cx={x} cy={y} r="11" fill={i < open ? '#5CF2D6' : '#2F5560'} stroke={i < open ? '#fff' : '#1F6F78'} strokeWidth="3" className={i < open ? 'lit' : ''} />; })}
+    <g className="dial" stroke="#FFC629" strokeWidth="8" strokeLinecap="round"><path d="M100 62v76M62 100h76" /></g><circle cx="100" cy="100" r="16" fill="#FFC629" /></svg>;
+}
+function Vault({ s, compact }: { s: HostSnapshot; compact?: boolean }) {
+  const { t, num } = useI18n(), b = s.board as { vault: number; jackpot: number; crackers: { id: string; locks: number }[] };
+  const best = s.teams ? Math.max(s.teams[0].data.locks, s.teams[1].data.locks) : b.crackers[0]?.locks ?? 0;
+  return <div className={`heist ${compact ? 'compact' : ''}`}><div className="vault-head"><VaultDoor open={best} size={compact ? 90 : 190} /><div><h3>{t('cy.vault', { n: b.vault })}</h3><p className="prize"><Icon id="coin" size={compact ? 24 : 34} />{t('cy.prize', { n: num(b.jackpot) })}</p></div></div>
+    {s.teams ? <ul className="crackers">{([0, 1] as const).map((n) => <li key={n} className={`t${n}`}><b className="nick">{t(teamKey(s.mode, n))}</b><Locks n={s.teams![n].data.locks} size={compact ? 26 : 38} /></li>)}</ul>
+      : b.crackers.length ? <><h4>{t('cy.closest')}</h4><ul className="crackers" aria-label={t('cy.closest')}>{b.crackers.slice(0, compact ? 2 : 4).map((c) => { const p = s.players.find((x) => x.id === c.id); return p && <li key={c.id}><Avatar a={p.avatar} size={compact ? 30 : 42} scene={false} /><span className="nick">{p.nick}</span><Locks n={c.locks} size={compact ? 20 : 28} /></li>; })}</ul></> : <p className="empty">{t('cy.nobody')}</p>}</div>;
+}
+function MyVault({ s }: { s: PlayerSnapshot }) {
+  const { t, num } = useI18n(), d = s.me.data;
+  return <div className="my-vault"><VaultDoor open={d.locks} size={150} /><Locks n={d.locks} size={36} /><p className="big-line">{t('cy.vault', { n: d.vault })}: {t('cy.prize', { n: num(d.jackpot) })}</p>{d.rival && <p>{t('cy.rival', { nick: d.rival.nick, n: d.rival.locks })}</p>}</div>;
+}
+
+// ───────────── Treasure Frontier: Island Grab ─────────────
+const TILE = ['', 'beach', 'gold', 'treasure'];
+function Island({ value, mark, label, small }: { value: number[]; mark: (i: number) => ReactNode; label: (i: number) => string; small?: boolean }) {
+  const cols = Math.ceil(Math.sqrt(value.length * (small ? 1.3 : 1.9)));
+  return <div className={`isle ${small ? 'small' : ''}`}><ul style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>{value.map((v, i) => <li key={i} className={`tile ${TILE[v]}`} aria-label={label(i)}>{mark(i)}</li>)}</ul></div>;
+}
+function IslandBoard({ s, compact }: { s: HostSnapshot; compact?: boolean }) {
+  const { t, num } = useI18n(), b = s.board as { owner: (string | null)[]; value: number[] }, byId = new Map(s.players.map((p) => [p.id, p]));
+  const top = s.players.slice(0, 5), rank = new Map(top.map((p, i) => [p.id, i])), free = b.owner.filter((o) => !o).length;
+  const color = (id: string) => { const p = byId.get(id); return s.teams ? (p?.team ? '#12608f' : '#b5401a') : RANK_COLORS[rank.get(id) ?? -1] ?? '#8C7FA3'; };
+  return <div className={`island-board ${compact ? 'compact' : ''}`}><Island value={b.value} small={compact} label={(i) => { const o = b.owner[i], x = t(`tr.tile.${b.value[i]}` as Key); return o ? t('tr.owner', { x, nick: byId.get(o)?.nick ?? '' }) : t('tr.empty', { x }); }} mark={(i) => b.owner[i] && <i className="claim" style={{ background: color(b.owner[i]!) }} />} />
+    <div className="isle-side"><p className="num-pill">{free ? t('tr.free', { n: num(free) }) : t('tr.isFull')}</p>{!compact && !s.teams && <><h4>{t('tr.owners')}</h4><ol className="owners">{top.map((p, i) => <li key={p.id}><i className="claim" style={{ background: RANK_COLORS[i] }} /><Avatar a={p.avatar} size={32} scene={false} /><span className="nick">{p.nick}</span><Unit mode="treasure" n={p.score} size={18} /></li>)}</ol></>}</div></div>;
+}
+function MyIsland({ s }: { s: PlayerSnapshot }) {
+  const { t, num } = useI18n(), d = s.me.data, MARK = ['', 'mine', 'mate', 'other'];
+  return <div className="my-island"><Island value={d.value} small label={(i) => t(`tr.tile.${d.value[i]}` as Key)} mark={(i) => d.map[i] > 0 && <i className={`claim ${MARK[d.map[i]]}`} />} /><p className="big-line">{t('tr.mine', { n: num(d.tiles) })}{d.chests > 0 && `, ${t('tr.chests', { n: num(d.chests) })}`}</p><p>{d.free ? t('tr.free', { n: num(d.free) }) : t('tr.isFull')}</p></div>;
+}
+
+// ───────────── Wild Kingdom: Pack Hunt ─────────────
+function Pack({ s, compact }: { s: HostSnapshot; compact?: boolean }) {
+  const { t } = useI18n(), alpha = s.players.find((p) => p.id === (s.board as { alpha: string | null }).alpha);
+  return <div className={`pack ${compact ? 'compact' : ''}`}>{s.question?.special && <p className="moon" role="status"><span className="moon-disc" aria-hidden />{t('special.wild')}</p>}
+    <div className="alpha">{alpha ? <><span className="crowned"><Avatar a={alpha.avatar} size={compact ? 56 : 110} scene={false} className="bob" /><Icon id="crown" size={compact ? 30 : 48} /></span><p>{t('wd.alphaIs', { nick: alpha.nick })}</p></> : <p>{t('wd.noAlpha')}</p>}</div>
+    {s.teams ? <div className="two">{([0, 1] as const).map((n) => <div key={n} className={`pack-team t${n}`}><Animal id={PACK_ANIMAL[n]} size={compact ? 60 : 110} /><b>{t(teamKey(s.mode, n))}</b><Unit mode="wild" n={s.teams![n].data.paws} /></div>)}</div>
+      : !compact && <Leaders players={s.players} mode="wild" n={5} />}</div>;
+}
+function MyPack({ s }: { s: PlayerSnapshot }) {
+  const { t } = useI18n(), d = s.me.data;
+  return <div className="my-pack">{d.alpha ? <span className="crowned"><Avatar a={s.me.avatar} size={110} scene={false} /><Icon id="crown" size={44} /></span> : <Icon id="paw" size={70} />}<p className="big-line">{d.alpha ? t('wd.youAlpha') : t('unit.wild')}: <Unit mode="wild" n={d.paws} size={26} /></p>{d.alphaCount > 0 && <p>{t('wd.alphaCount', { n: d.alphaCount })}</p>}</div>;
+}
+
+/** The game on the big screen. Compact under a running question, large with the result. */
+export function ModeBoard({ s, compact }: { s: HostSnapshot; compact?: boolean }) {
+  if (!s.board && s.mode !== 'homiquiz') return null;
+  return <section className={`mode-board b-${s.mode} ${compact ? 'compact' : ''}`}>{s.teams && <TeamScore s={s} />}
+    {s.mode === 'homiquiz' && <Leaders players={s.players} mode="homiquiz" n={compact ? 3 : s.teams ? 4 : 5} />}
+    {s.mode === 'starforge' && <Race s={s} compact={compact} />}{s.mode === 'dino' && <Nests s={s} compact={compact} />}{s.mode === 'cyber' && <Vault s={s} compact={compact} />}
+    {s.mode === 'treasure' && <IslandBoard s={s} compact={compact} />}{s.mode === 'wild' && <Pack s={s} compact={compact} />}</section>;
+}
+/** The game on one phone, shown while waiting. */
+export function MyStatus({ s }: { s: PlayerSnapshot }) {
+  const { t } = useI18n();
+  if (!s.me.data) return null;
+  return <section className={`my-status b-${s.mode}`}>{s.teams && <TeamScore s={s} mine={s.me.team} />}
+    {s.mode === 'homiquiz' && <div className="my-quiz"><p className="big-line"><Unit mode="homiquiz" n={s.me.score} size={30} /></p><p>{t('pg.rank', { n: s.me.rank })} <Moved n={s.me.moved} /></p>{s.me.streak > 1 && <p>{t('hq.streak', { n: s.me.streak })}</p>}</div>}
+    {s.mode === 'starforge' && <MyRace s={s} />}{s.mode === 'dino' && <MyNest s={s} />}{s.mode === 'cyber' && <MyVault s={s} />}{s.mode === 'treasure' && <MyIsland s={s} />}{s.mode === 'wild' && <MyPack s={s} />}</section>;
 }
 
 // ───────────── backdrops and cards ─────────────
 export function Backdrop({ mode }: { mode: ModeId }) {
   return <div className={`backdrop b-${mode}`} aria-hidden>
+    {mode === 'homiquiz' && <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><g className="float">{[[140, 160, 0], [1420, 140, 1], [1300, 720, 2], [240, 760, 3], [760, 90, 1], [900, 820, 0]].map(([x, y, k], i) => <g key={i} transform={`translate(${x} ${y}) rotate(${i * 23})`} style={{ animationDelay: `${-i * 1.7}s` }} className="bob-shape"><path d={['M0-60L60 50H-60z', 'M-50-50h100v100h-100z', 'M0-58a58 58 0 110 116a58 58 0 010-116z', 'M0-64L64 0 0 64-64 0z'][k]} fill={['#3346E8', '#D13A2C', '#0A7D64', '#8A2BB5'][k]} opacity=".55" /></g>)}</g></svg>}
     {mode === 'starforge' && <><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">{Array.from({ length: 70 }, (_, i) => <circle key={i} cx={(i * 397) % 1600} cy={(i * 211) % 900} r={1 + (i % 3)} fill="#fff" className={i % 5 ? '' : 'twinkle'} style={{ animationDelay: `${i % 7}s` }} />)}<g className="drift"><circle cx="1380" cy="170" r="90" fill="#FF8A5C" /><path d="M1296 140q84 30 168-8M1292 190q88 30 176-8" stroke="#E0673A" strokeWidth="12" fill="none" /><ellipse cx="1380" cy="180" rx="160" ry="28" fill="none" stroke="#FFD9A8" strokeWidth="12" transform="rotate(-14 1380 180)" /><path d="M1291 155a90 90 0 01175-12q-90 30-175 12z" fill="#FF8A5C" /></g><circle cx="140" cy="760" r="130" fill="#3F8FE0" /><path d="M30 700q60-30 100 0t80-20M50 800q80 30 190-20" stroke="#8FE3D0" strokeWidth="24" fill="none" strokeLinecap="round" /></svg><svg viewBox="0 0 120 60" className="ship"><path d="M10 30Q40 8 84 16Q110 22 114 30Q110 38 84 44Q40 52 10 30z" fill="#fff" /><circle cx="84" cy="28" r="8" fill="#3B6BFF" /><path d="M28 20L14 4h24zM28 40L14 56h24z" fill="#E5402F" /><path d="M10 24L-6 30l16 6z" fill="#FFC629" /></svg></>}
     {mode === 'dino' && <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"><circle cx="1250" cy="190" r="90" fill="#FFE27A" /><path d="M0 640Q300 480 640 620T1200 560T1600 600V900H0z" fill="#8CC56A" /><path d="M0 760Q400 640 800 740T1600 720V900H0z" fill="#5E9E48" /><g stroke="#2F6B3A" strokeWidth="16" fill="none" strokeLinecap="round"><path d="M90 820q-8-120 14-210M104 615q-70-30-90 20M104 615q70-40 96 16M104 615q-30-60-70-58M104 615q26-60 66-56M1500 820q8-130-14-230M1486 594q-70-30-90 20M1486 594q70-40 96 16M1486 594q-30-60-70-58M1486 594q26-60 66-56" /></g></svg>}
     {mode === 'cyber' && <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><g stroke="#1C5A66" strokeWidth="2">{Array.from({ length: 17 }, (_, i) => <path key={i} d={`M${i * 100} 0v900`} />)}{Array.from({ length: 10 }, (_, i) => <path key={i} d={`M0 ${i * 100}h1600`} />)}</g><g stroke="#5CF2D6" strokeWidth="5" fill="none" className="circuit"><path d="M0 200h300l60 60v240l80 80h260" /><path d="M1600 700h-260l-80-80V380l-60-60h-300" /></g><g fill="#5CF2D6"><circle cx="700" cy="580" r="9" /><circle cx="900" cy="320" r="9" /></g></svg>}
@@ -82,8 +158,11 @@ export function Backdrop({ mode }: { mode: ModeId }) {
 }
 export function ModeArt({ mode }: { mode: ModeId }) {
   return <div className={`mode-art m-${mode}`} aria-hidden><Backdrop mode={mode} /><div className="mode-hero">
-    {mode === 'starforge' && <Station team={0} data={{ parts: { core: 1, solar: 1, habitat: 1, lab: 1, dock: 0, beacon: 1 }, need: { core: 1, solar: 1, habitat: 1, lab: 1, dock: 1, beacon: 1 } }} />}
-    {mode === 'dino' && <><Dino id="longneck" size={130} /><Dino id="hornback" size={110} /></>}{mode === 'cyber' && <Vault data={{ layers: 2, down: false, vault: 480 }} />}
-    {mode === 'treasure' && <div className="loot"><Icon id="crown" size={74} /><Icon id="lighthouse" size={84} /><Icon id="pearls" size={54} /></div>}{mode === 'wild' && <><Animal id="lynx" size={120} /><Animal id="puffin" size={92} /></>}
+    {mode === 'homiquiz' && <div className="hq-hero">{['#3346E8', '#D13A2C', '#0A7D64', '#8A2BB5'].map((c, i) => <span key={c} style={{ background: c }}>{['A', 'B', 'C', 'D'][i]}</span>)}<Icon id="star" size={70} /></div>}
+    {mode === 'starforge' && <div className="sf-hero"><span className="orb pl-saturn"><i /></span><Icon id="rocket" size={96} /></div>}
+    {mode === 'dino' && <><Dino id="thunderking" size={130} /><span className="eggs"><Icon id="egg" size={40} /><Icon id="egg" size={48} /><Icon id="egg" size={40} /></span></>}
+    {mode === 'cyber' && <><VaultDoor open={3} size={150} /><span className="locks"><Icon id="unlock" size={40} /><Icon id="lock" size={40} /></span></>}
+    {mode === 'treasure' && <><Icon id="flag" size={80} /><Icon id="chest" size={86} /><Icon id="flag" size={60} /></>}
+    {mode === 'wild' && <><span className="crowned"><Animal id="lynx" size={140} /><Icon id="crown" size={44} /></span><Icon id="paw" size={50} /></>}
   </div></div>;
 }

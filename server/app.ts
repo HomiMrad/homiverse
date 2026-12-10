@@ -51,7 +51,7 @@ export async function createApp(db: Db, opt: { timeScale?: number; webDir?: stri
     const [subjects, topics, quizzes] = await Promise.all([db.query(`SELECT * FROM subjects ORDER BY id`), listTopics(db), listQuizzes(db)]);
     r.json({ subjects: subjects.rows, topics, quizzes });
   });
-  api.get('/modes', async (_q, r) => { r.json((await db.query(`SELECT id, enabled, action_seconds AS "actionSeconds" FROM modes`)).rows); });
+  api.get('/modes', async (_q, r) => { r.json((await db.query(`SELECT id, enabled FROM modes`)).rows); });
 
   const a = express.Router();
   a.post('/login', auth.login);
@@ -74,9 +74,9 @@ export async function createApp(db: Db, opt: { timeScale?: number; webDir?: stri
   a.put('/topics/:id', async (q, r) => { r.json({ id: await saveTopic(db, id(q), q.body) }); });
   a.delete('/topics/:id', async (q, r) => { await deleteTopic(db, id(q)); r.json({ ok: true }); });
   a.put('/modes/:mode', async (q, r) => {
-    if (typeof q.body?.enabled !== 'boolean' || ![15, 20, 30, 45].includes(q.body?.actionSeconds)) throw new Invalid('bad_request');
+    if (typeof q.body?.enabled !== 'boolean') throw new Invalid('bad_request');
     if (!q.body.enabled && !(await db.query(`SELECT 1 FROM modes WHERE enabled AND id <> $1`, [q.params.mode])).rows.length) throw new Invalid('last_mode');
-    if (!(await db.query(`UPDATE modes SET enabled=$1, action_seconds=$2 WHERE id=$3 RETURNING id`, [q.body.enabled, q.body.actionSeconds, q.params.mode])).rows.length) throw new Invalid('not_found');
+    if (!(await db.query(`UPDATE modes SET enabled=$1 WHERE id=$2 RETURNING id`, [q.body.enabled, q.params.mode])).rows.length) throw new Invalid('not_found');
     r.json({ ok: true });
   });
   a.get('/stats', async (_q, r) => { r.json({ ...(await stats(db)), rooms: rooms.map.size, online: [...rooms.map.values()].reduce((s, x) => s + x.players.filter((p) => p.connected).length, 0) }); });

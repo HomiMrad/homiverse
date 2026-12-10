@@ -1,57 +1,49 @@
-import { BIOMES, SPECIES } from '../../../shared/modes.ts';
-import type { ActionOption } from '../../../shared/types.ts';
-import { PASS, pick, type GP, type Mode } from '../types.ts';
+/**
+ * Wild Kingdom, Pack Hunt: right answers earn paw prints, the fastest right answer makes you the alpha,
+ * and the alpha takes a paw print from everybody who missed. In teams, the better pack wins the round.
+ */
+import { betterTeam, fair, gain, members, type GP, type Mode } from '../types.ts';
 
-type Biome = (typeof BIOMES)[number];
-type Data = { levels: Record<Biome, number>; animals: string[]; rangers: number };
+type Data = { paws: number; alpha: number };
 const D = (p: GP) => p.data as Data;
-const commons = (d: Data, b: Biome) => SPECIES[b].common.filter((a) => d.animals.includes(a));
-const rares = (d: Data) => BIOMES.filter((b) => d.animals.includes(SPECIES[b].rare));
+/** at most this many paw prints change hands in one question, so a big class cannot snowball one player */
+const CATCH_LIMIT = 3, ALPHA_BONUS = 2;
 
 export const wild: Mode = {
-  start(g) { g.season = pick(g, BIOMES); },
-  join(_g, p) { p.data = { levels: { meadow: 1, wetland: 0, forest: 0, polar: 0 }, animals: [], rangers: 0 } satisfies Data; },
-  guard: (_g, p) => { if (!D(p).rangers) return false; D(p).rangers--; return true; },
-  afterQuestion(g, results) {
-    for (const { p, a } of results) {
-      if (!a.special || !a.correct) continue;
-      const d = D(p), free = BIOMES.filter((b) => !rares(d).includes(b)), open = free.filter((b) => d.levels[b] > 0);
-      if (!free.length) continue;
-      const animal = SPECIES[pick(g, open.length ? open : free)].rare; d.animals.push(animal); p.outcome = g.event('rare', { animal });
+  start(g) { g.store.alpha = null; for (const t of g.teams) t.data = { paws: 0 }; },
+  join(_g, p) { p.data = { paws: 0, alpha: 0 } satisfies Data; },
+  resolve(g, rs, q) {
+    const x = q.special ? 2 : 1, right = rs.filter((r) => r.correct).sort((a, b) => a.order - b.order), quick = Math.ceil(right.length / 3);
+    for (const r of right) { const n = (2 + (q.speedOn && r.order < quick ? 1 : 0)) * x; D(r.p).paws += n; gain(r.p, n); }
+    const alpha = right[0]?.p ?? null;
+    g.store.alpha = alpha?.id ?? null;
+    if (!alpha) return;
+    D(alpha).alpha++; D(alpha).paws += ALPHA_BONUS * x; gain(alpha, ALPHA_BONUS * x);
+    let caught = 0;
+    if (!g.teamPlay) {
+      const prey = rs.filter((r) => !r.correct && r.exposed).map((r) => r.p).sort((a, b) => D(b).paws - D(a).paws);
+      for (const p of prey) {
+        if (caught >= CATCH_LIMIT * x) break;
+        const n = Math.min(x, D(p).paws);
+        if (!n) continue;
+        D(p).paws -= n; gain(p, -n); D(alpha).paws += n; gain(alpha, n); caught += n;
+        p.outcome = g.event('wd.caught', { nick: alpha.nick });
+      }
+    }
+    alpha.outcome = g.event('wd.alpha', { n: caught });
+    g.log('wd.alphaLog', { nick: alpha.nick });
+    if (g.teamPlay) {
+      const w = betterTeam(rs);
+      if (w === null) return;
+      g.teams[w].data.paws += 3 * x; g.teams[1 - w].data.paws = Math.max(0, g.teams[1 - w].data.paws - 2 * x);
+      g.log('wd.packWon', { team: w });
+      for (const p of g.players) if (p !== alpha && p.team !== null) p.outcome = g.event(p.team === w ? 'wd.packHunts' : 'wd.packHunted');
     }
   },
-  startAction(g) {
-    // season challenge: announced one round ahead, rewards a sanctuary that is ready for it
-    const b = g.season as Biome;
-    for (const p of g.players) if (p.connected && (commons(D(p), b).length || rares(D(p)).includes(b))) p.res += 2;
-  },
-  options(_g, p) {
-    const d = D(p);
-    return [
-      ...BIOMES.flatMap((b): ActionOption[] => {
-        const lv = d.levels[b], n = commons(d, b).length;
-        return [
-          ...(lv > n ? [{ id: `invite:${b}`, cost: 2, enabled: p.res >= 2, info: { have: n, max: lv } }] : []),
-          ...(lv < 3 ? [{ id: `expand:${b}`, cost: 2 + lv, enabled: p.res >= 2 + lv, info: { level: lv } }] : []),
-        ];
-      }),
-      { id: 'ranger', cost: 3, enabled: p.res >= 3 && d.rangers < 2, info: { rangers: d.rangers } },
-      PASS,
-    ];
-  },
-  act(g, p, option) {
-    const d = D(p), [kind, b] = option.split(':') as [string, Biome];
-    if (kind === 'ranger') { p.res -= 3; d.rangers++; return { ok: true, event: g.event('ranger') }; }
-    if (kind === 'expand') { p.res -= 2 + d.levels[b]; d.levels[b]++; return { ok: true, event: g.event('expanded', { biome: b }) }; }
-    p.res -= 2;
-    const animal = pick(g, SPECIES[b].common.filter((a) => !d.animals.includes(a))); d.animals.push(animal);
-    if (commons(d, b).length === 3) g.log('biomeFull', { nick: p.nick, biome: b });
-    return { ok: true, event: g.event('arrived', { animal }) };
-  },
-  endAction(g) { g.season = pick(g, BIOMES.filter((b) => b !== g.season)); },
-  objective(_g, p) {
-    const d = D(p);
-    return BIOMES.reduce((s, b) => s + commons(d, b).length * 80 + (commons(d, b).length === 3 ? 150 : 0) + d.levels[b] * 30, 0) + rares(d).length * 220;
-  },
-  view: (_g, p) => D(p),
+  score: (_g, p) => D(p).paws,
+  tie: (_g, p) => D(p).alpha,
+  teamScore: (g, t) => g.teams[t].data.paws + fair(g, t, members(g, t).reduce((s, p) => s + D(p).paws, 0)),
+  teamData: (g, t) => ({ paws: g.teams[t].data.paws }),
+  view: (g, p) => ({ paws: D(p).paws, alpha: g.store.alpha === p.id, alphaCount: D(p).alpha }),
+  board: (g) => ({ alpha: g.store.alpha }),
 };

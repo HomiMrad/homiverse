@@ -49,8 +49,12 @@ test('topics: create, edit, protected while used, delete', async () => {
   assert.equal((await http(srv, 'DELETE', '/api/admin/topics/1', undefined, cookie)).body.error, 'topic_used'); assert.equal((await http(srv, 'DELETE', `/api/admin/topics/${c.body.id}`, undefined, cookie)).status, 200);
 });
 test('a game mode can be switched off, but never the last one', async () => {
-  const set = (m: string, enabled: boolean) => http(srv, 'PUT', `/api/admin/modes/${m}`, { enabled, actionSeconds: 20 }, cookie); await set('dino', false); await assert.rejects(host(srv, 'dino'), /mode_off/);
-  for (const m of ['starforge', 'cyber', 'treasure']) await set(m, false); assert.equal((await set('wild', false)).body.error, 'last_mode'); for (const m of ['starforge', 'dino', 'cyber', 'treasure']) await set(m, true);
+  const set = (m: string, enabled: unknown) => http(srv, 'PUT', `/api/admin/modes/${m}`, { enabled }, cookie);
+  assert.deepEqual((await http(srv, 'GET', '/api/modes')).body.map((m: any) => m.id).sort(), ['cyber', 'dino', 'homiquiz', 'starforge', 'treasure', 'wild']);
+  assert.equal((await set('dino', 'no')).status, 400); assert.equal((await set('nothing', false)).status, 404);
+  await set('dino', false); await assert.rejects(host(srv, 'dino'), /mode_off/);
+  for (const m of ['homiquiz', 'starforge', 'cyber', 'treasure']) await set(m, false); assert.equal((await set('wild', false)).body.error, 'last_mode'); for (const m of ['homiquiz', 'starforge', 'dino', 'cyber', 'treasure']) await set(m, true);
+  assert.equal((await http(srv, 'PUT', '/api/admin/modes/dino', { enabled: false })).status, 401, 'only the administrator');
 });
 test('public pages expose no answers, drafts or secrets', async () => {
   const r = await http(srv, 'GET', '/api/library'); assert.doesNotMatch(r.text, /"correct"|"answer"|"truth"|explanation|hash/); assert.equal(r.headers.get('x-powered-by'), null); assert.match(r.headers.get('content-security-policy')!, /default-src 'self'/); assert.equal((await http(srv, 'GET', '/api/nothing')).status, 404);
@@ -71,7 +75,7 @@ test('teacher removes, bans and renames; copying a nickname is refused', async (
 test('students cannot use teacher controls, strangers cannot use any', async () => {
   const h = await host(srv, 'dino'), a = await player(srv, h.pin, 'Alice'), x = new Client(srv.base);
   for (const e of ['next', 'pause', 'continue', 'end', 'remove', 'rename', 'team', 'chat', 'lock', 'close']) for (const c of [a, x]) assert.deepEqual(await c.call(`host:${e}`, { id: a.state.me.id, pin: h.pin, hostToken: h.token }), { ok: false, error: 'not_host' });
-  for (const e of ['ready', 'avatar', 'chat', 'answer', 'act']) assert.deepEqual(await x.call(`player:${e}`, { pin: h.pin }), { ok: false, error: 'not_joined' }); for (const c of [h, a, x]) c.close();
+  for (const e of ['ready', 'avatar', 'chat', 'answer']) assert.deepEqual(await x.call(`player:${e}`, { pin: h.pin }), { ok: false, error: 'not_joined' }); for (const c of [h, a, x]) c.close();
 });
 test('chat accepts only prepared messages, limits spam and can be switched off', async () => {
   const h = await host(srv, 'dino'), a = await player(srv, h.pin, 'Alice'), b = await player(srv, h.pin, 'Bob'); assert.equal((await a.call('player:chat', { msg: 3 })).ok, true); await until(() => b.chats.length === 1 && h.state && b.chats[0].msg === 3);

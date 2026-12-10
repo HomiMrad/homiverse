@@ -48,6 +48,9 @@ const MIGRATIONS: string[][] = [[
   // anonymous totals only: no nicknames, no addresses, no individual answers
   `CREATE TABLE games (id SERIAL PRIMARY KEY, quiz_id INT REFERENCES quizzes(id) ON DELETE SET NULL, mode TEXT NOT NULL, players INT NOT NULL, rounds INT NOT NULL,
      right_count INT NOT NULL, wrong_count INT NOT NULL, seconds INT NOT NULL, played_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+], [
+  // 1.1: HomiQuiz joins the five worlds. Game moves are gone, so action_seconds is no longer read.
+  `INSERT INTO modes (id) VALUES ('homiquiz') ON CONFLICT (id) DO NOTHING`,
 ]];
 
 export async function migrate(db: Db) {

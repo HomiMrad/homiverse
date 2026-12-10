@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Difficulty, L, ModeId, QuestionType, Quiz, Topic } from '../../../shared/types.ts';
+import { MODES } from '../../../shared/modes.ts';
 import { Confirm, ErrorNote, Field, LangSwitch, Load, Logo, MathText, Modal, Prefs, Select, Toggle } from '../components/ui.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import type { Key } from '../i18n/cs.ts';
@@ -76,10 +77,10 @@ function Topics({ out }: { out(): void }) {
     {del && <Confirm text={t('adm.deleteTopic', { x: l(del.name) })} yes={t('ui.delete')} onNo={() => setDel(null)} onYes={() => { const id = del.id; setDel(null); void run(() => api(`/admin/topics/${id}`, 'DELETE')); }} />}</>;
 }
 function Modes({ out }: { out(): void }) {
-  const { t } = useI18n(), { data, error, reload } = useApi<{ id: ModeId; enabled: boolean; actionSeconds: number }[]>('/modes'), { msg, fail, clear } = useFail(out);
+  const { t } = useI18n(), { data, error, reload } = useApi<{ id: ModeId; enabled: boolean }[]>('/modes'), { msg, fail, clear } = useFail(out);
   if (!data) return <Load error={error} retry={reload} />;
   const save = async (m: (typeof data)[number]) => { clear(); try { await api(`/admin/modes/${m.id}`, 'PUT', m); reload(); } catch (e) { fail(e); } };
-  return <>{msg && <ErrorNote>{msg}</ErrorNote>}<ul className="adm-modes">{[...data].sort((a, b) => a.id.localeCompare(b.id)).map((m) => <li key={m.id} className="panel"><h2>{t(`mode.${m.id}`)}</h2><p>{t(`modeText.${m.id}`)}</p><Toggle label={t('adm.enabled')} on={m.enabled} set={(enabled) => void save({ ...m, enabled })} /><Select label={t('adm.actionDefault')} value={m.actionSeconds} set={(actionSeconds) => void save({ ...m, actionSeconds })} options={[15, 20, 30, 45].map((n) => ({ v: n, label: t('set.seconds', { n }) }))} /></li>)}</ul></>;
+  return <>{msg && <ErrorNote>{msg}</ErrorNote>}<ul className="adm-modes">{MODES.flatMap((x) => data.filter((m) => m.id === x.id)).map((m) => <li key={m.id} className="panel"><h2>{t(`mode.${m.id}`)}</h2><p>{t(`modeText.${m.id}`)}</p><Toggle label={t('adm.enabled')} on={m.enabled} set={(enabled) => void save({ ...m, enabled })} /></li>)}</ul></>;
 }
 function StatsTab() {
   const { t, l, num } = useI18n(), { data: d, error, reload } = useApi<any>('/admin/stats');

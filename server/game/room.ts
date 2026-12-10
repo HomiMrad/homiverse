@@ -1,13 +1,11 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { cleanAvatar } from '../../shared/avatar.ts';
-import { CHAT_COUNT, isSpecial, isStorm, isTeamMode, MAX_HEARTS, MAX_PLAYERS, REVEAL_WRONG_MS } from '../../shared/modes.ts';
-import type { Ack, Answer, ChatMessage, Difficulty, Flag, GameEvent, HostPlayer, HostSnapshot, ModeId, Phase, PlayerSnapshot, PublicPlayer, Question, RoomSettings, Snapshot } from '../../shared/types.ts';
+import { CHAT_COUNT, isSpecial, MAX_PLAYERS, REVEAL_WRONG_MS } from '../../shared/modes.ts';
+import type { Ack, Answer, ChatMessage, Difficulty, GameEvent, HostPlayer, HostSnapshot, ModeId, Phase, PlayerSnapshot, PublicPlayer, Question, RoomSettings, Snapshot } from '../../shared/types.ts';
 import { checkNick, nickKey } from '../moderation.ts';
 import { MODE_IMPL } from './modes/index.ts';
-import type { AnswerInfo, G, GP, Mode, Team } from './types.ts';
+import type { G, GP, Mode, Res, Team } from './types.ts';
 
-const BASE: Record<Difficulty, number> = { easy: 100, medium: 150, hard: 200 };
-const RES: Record<Difficulty, number> = { easy: 2, medium: 3, hard: 4 };
 const ZERO = { easy: { correct: 0, wrong: 0 }, medium: { correct: 0, wrong: 0 }, hard: { correct: 0, wrong: 0 } };
 // the room waits as long as the slowest phone shows its result, so a wrong answer is still readable
 export const COUNTDOWN_MS = 4000, REVEAL_MS = REVEAL_WRONG_MS;
@@ -25,8 +23,8 @@ export interface RoomInit { pin: string; mode: ModeId; settings: RoomSettings; q
 export class Room implements G {
   readonly pin: string; readonly mode: ModeId; readonly hostToken = randomBytes(24).toString('base64url');
   readonly quiz: RoomInit['quiz']; settings: RoomSettings; readonly questions: Question[];
-  players: GP[] = []; teams: [Team, Team] = [{ data: null, size: 0 }, { data: null, size: 0 }];
-  phase: Phase = 'lobby'; round = 0; season: string | null = null; paused = false;
+  players: GP[] = []; teams: [Team, Team] = [{ data: null, size: 0 }, { data: null, size: 0 }]; store: any = {};
+  phase: Phase = 'lobby'; round = 0; paused = false;
   hostSocket: string | null = null; hostAwaySince: number | null = null; lastActive = Date.now(); startedAt = 0;
   history: { question: Question; right: number; wrong: number; none: number; distribution: number[] }[] = [];
   byDifficulty = structuredClone(ZERO);
@@ -43,7 +41,7 @@ export class Room implements G {
   }
   get rounds() { return this.questions.length; }
   get question() { return this.round ? this.questions[this.round - 1] : null; }
-  get teamMode() { return isTeamMode(this.mode); }
+  get teamPlay() { return this.settings.teams; }
   rand() { return randomInt(2 ** 32) / 2 ** 32; }
   event(key: string, params: GameEvent['params'] = {}): GameEvent { return { id: ++this.eventId, key, params }; }
   log(key: string, params: GameEvent['params'] = {}) { const e = this.event(key, params); this.events.push(e); if (this.events.length > 30) this.events.shift(); return e; }
@@ -61,15 +59,15 @@ export class Room implements G {
     if (this.nickTaken(n.nick)) return { ok: false, error: 'nick_taken' };
     const p: GP = {
       id: randomUUID().slice(0, 8), token: randomBytes(24).toString('base64url'), ip, nick: n.nick, avatar: cleanAvatar(rawAvatar),
-      team: this.teamMode ? this.smallerTeam() : null, socketId, connected: true, ready: false, points: 0, correct: 0, wrong: 0, streak: 0, res: 0,
-      hearts: MAX_HEARTS, out: false, comeback: 0, answer: null, answered: false, answerMs: 0, last: null, acted: false, puzzle: null, outcome: null, data: {}, flags: new Map(), nickLocked: false, chatAt: [],
+      team: this.teamPlay ? this.smallerTeam() : null, socketId, connected: true, ready: false, correct: 0, wrong: 0, streak: 0, fastMs: 0,
+      answer: null, answered: false, answerMs: 0, last: null, outcome: null, moved: 0, data: {}, flags: new Map(), nickLocked: false, chatAt: [],
     };
     this.players.push(p);
-    if (this.phase !== 'lobby') {
+    if (this.startedAt) {
+      if (p.team !== null) this.teams[p.team].size++;
       this.impl.join(this, p);
       // someone who arrives in the middle of a question starts with the next one
       if (this.phase === 'question') p.answered = true;
-      if (this.phase === 'action') p.acted = true;
     }
     this.broadcast();
     return { ok: true, token: p.token };
@@ -131,7 +129,7 @@ export class Room implements G {
   setLocked(on: boolean): Ack { this.settings.locked = on; this.broadcast(); return { ok: true }; }
   setChat(on: boolean): Ack { this.settings.chat = on; this.broadcast(); return { ok: true }; }
 
-  /** The one "go on" button of the host: lobby → tutorial → game → next phase. */
+  /** The one "go on" button of the host: lobby → tutorial → game → next question. */
   advance(): Ack {
     if (this.paused) return { ok: false, error: 'paused' };
     this.lastActive = Date.now();
@@ -139,14 +137,12 @@ export class Room implements G {
       case 'lobby': {
         const on = this.players.filter((p) => p.connected);
         if (!on.length) return { ok: false, error: 'no_players' };
-        if (this.teamMode && on.length > 1 && (!on.some((p) => p.team === 0) || !on.some((p) => p.team === 1))) return { ok: false, error: 'empty_team' };
+        if (this.teamPlay && on.length > 1 && (!on.some((p) => p.team === 0) || !on.some((p) => p.team === 1))) return { ok: false, error: 'empty_team' };
         this.enter('tutorial'); return { ok: true };
       }
       case 'tutorial': this.begin(); return { ok: true };
-      case 'countdown': return { ok: false, error: 'not_now' };
       case 'question': this.endQuestion(); return { ok: true };
-      case 'reveal': this.startAction(); return { ok: true };
-      case 'action': this.endAction(); return { ok: true };
+      case 'reveal': this.next(); return { ok: true };
       default: return { ok: false, error: 'not_now' };
     }
   }
@@ -189,11 +185,11 @@ export class Room implements G {
     this.timer = null;
     if (this.phase === 'countdown') this.startQuestion();
     else if (this.phase === 'question') this.endQuestion();
-    else if (this.phase === 'reveal') this.startAction();
-    else if (this.phase === 'action') this.endAction();
+    else if (this.phase === 'reveal') this.next();
   }
   private begin() {
     this.teams.forEach((t, i) => (t.size = this.players.filter((p) => p.team === i).length));
+    this.store = {};
     this.impl.start(this);
     for (const p of this.players) this.impl.join(this, p);
     this.startedAt = Date.now();
@@ -201,9 +197,10 @@ export class Room implements G {
   }
   private startQuestion() {
     this.round++;
-    for (const p of this.players) Object.assign(p, { answer: null, answered: false, answerMs: 0, last: null, outcome: null, puzzle: null, acted: false });
+    for (const p of this.players) Object.assign(p, { answer: null, answered: false, answerMs: 0, last: null, outcome: null });
     this.enter('question', this.question!.timeLimit * 1000 * this.settings.timeFactor);
   }
+  private next() { if (this.round >= this.rounds) this.finish(); else this.startQuestion(); }
   private isRight(a: Answer | null): boolean {
     const q = this.question!;
     if (a === null) return false;
@@ -226,89 +223,44 @@ export class Room implements G {
     return { ok: true };
   }
   private endQuestion() {
-    const q = this.question!, special = isSpecial(this.round), storm = isStorm(this.mode, this.round);
-    const results: { p: GP; a: AnswerInfo }[] = [];
+    const q = this.question!, special = isSpecial(this.round);
+    // the standings as they were before this question, so a lead change and every ▲▼ are measured against them
+    const before = this.ranking(), leader = before[0]?.p, teamLead = this.teamPlay ? this.leadingTeam() : null;
     const h = { question: q, right: 0, wrong: 0, none: 0, distribution: (q.type === 'choice' ? q.data.options! : q.type === 'truefalse' ? [0, 1] : []).map(() => 0) };
+    const rs: Res[] = [];
     for (const p of this.players) {
-      const answered = p.answer !== null, correct = this.isRight(p.answer);
+      const answered = p.answer !== null, correct = this.isRight(p.answer), late = p.answered && !answered;
       if (answered) {
         correct ? (p.correct++, h.right++, this.byDifficulty[q.difficulty].correct++) : (p.wrong++, h.wrong++, this.byDifficulty[q.difficulty].wrong++);
         const slot = q.type === 'choice' ? (p.answer as number) : q.type === 'truefalse' ? (p.answer ? 0 : 1) : -1;
         if (slot >= 0) h.distribution[slot]++;
       } else if (p.connected && !p.answered) h.none++;
-      const info: AnswerInfo = { correct, difficulty: q.difficulty, special, storm };
-      let points = 0, res = 0;
-      if (correct) {
-        const speed = this.settings.speedBonus ? 0.5 * Math.max(0, 1 - p.answerMs / this.duration) : 0;
-        points = Math.round(BASE[q.difficulty] * (1 + speed) * (p.out ? 0.5 : 1));
-        res = RES[q.difficulty] * (special ? 2 : 1);
-        p.streak++;
-      } else p.streak = 0;
-      res += this.impl.bonus?.(this, p, info) ?? 0;
-      p.points += points; p.res += res; p.last = { correct, answered, points, resource: res };
-      // a late joiner has not seen this question, so it cannot hurt them
-      if (!this.teamMode && !(p.answered && !answered)) this.circle(p, info);
-      results.push({ p, a: info });
+      if (correct) { p.streak++; p.fastMs += p.answerMs; } else if (!late) p.streak = 0;
+      p.last = { correct, answered, gain: 0 }; p.outcome = null;
+      const speed = correct && this.settings.speedBonus ? Math.min(1, Math.max(0, 1 - p.answerMs / this.duration)) : 0;
+      rs.push({ p, answered, correct, speed, ms: p.answerMs, order: -1, exposed: !late && (answered || p.connected) });
     }
+    rs.filter((r) => r.correct).sort((a, b) => a.ms - b.ms).forEach((r, i) => (r.order = i));
     this.history.push(h);
-    this.impl.afterQuestion?.(this, results);
+    this.impl.resolve(this, rs, { difficulty: q.difficulty, special, speedOn: this.settings.speedBonus });
+    const after = this.ranking(), was = new Map(before.map((r, i) => [r.p, i]));
+    after.forEach((r, i) => (r.p.moved = (was.get(r.p) ?? i) - i));
+    // the lead changing hands is the loudest moment of a game
+    if (after[0] && after[0].p !== leader && after[0].score > 0) this.log('lead', { nick: after[0].p.nick });
+    const nowLead = this.teamPlay ? this.leadingTeam() : null;
+    if (nowLead !== null && nowLead !== teamLead) this.log('teamLead', { team: nowLead });
     this.enter('reveal', this.settings.autoAdvance ? REVEAL_MS : 0);
   }
-  /** Battle-royale circle: storms cost hearts. Out means half points until two right answers in a row, never sitting out. */
-  private circle(p: GP, a: AnswerInfo) {
-    if (p.out) {
-      p.comeback = a.correct ? p.comeback + 1 : 0;
-      if (p.comeback >= 2) { p.out = false; p.hearts = 1; p.comeback = 0; p.outcome = this.event('comeback'); this.log('comebackAll', { nick: p.nick }); }
-      return;
-    }
-    if (!a.storm || a.correct || !p.connected) return;
-    if (this.impl.guard?.(this, p)) { p.outcome = this.event('guarded'); return; }
-    p.hearts--; p.outcome = this.event('stormHit');
-    if (p.hearts <= 0) { p.hearts = 0; p.out = true; p.comeback = 0; p.outcome = this.event('outNow'); this.log('outAll', { nick: p.nick }); }
-  }
-  private startAction() {
-    for (const p of this.players) { p.acted = false; p.puzzle = null; }
-    this.impl.startAction?.(this);
-    this.enter('action', this.settings.actionSeconds * 1000);
-    this.checkAllDone();
-  }
-  act(p: GP, round: unknown, option: unknown, target: unknown): Ack {
-    if (this.phase !== 'action' || this.paused || round !== this.round) return { ok: false, error: 'too_late' };
-    if (p.acted) return { ok: false, error: 'already_acted' };
-    if (p.puzzle) {
-      if (option !== 'solve' || !Number.isInteger(target) || (target as number) < 0 || (target as number) >= p.puzzle.options.length) return { ok: false, error: 'bad_request' };
-      const z = p.puzzle; p.puzzle = null; p.outcome = z.then(target === z.right); p.acted = true;
-    } else {
-      const o = this.impl.options(this, p).find((x) => x.id === option);
-      if (!o || !o.enabled) return { ok: false, error: 'option_gone' };
-      if (o.targets && !o.targets.some((t) => t.id === target)) return { ok: false, error: 'bad_request' };
-      if (o.id === 'save') { p.acted = true; p.outcome = this.event('saved'); }
-      else {
-        const r = this.impl.act(this, p, o.id, target as string | undefined);
-        if (!r.ok) return r;
-        p.outcome = r.event; p.acted = !r.pending;
-      }
-    }
-    // a team build changes what team-mates can choose
-    this.teamMode ? this.broadcast() : (this.sendPlayer(p), this.hostSoon());
-    this.checkAllDone();
-    return { ok: true };
-  }
-  private endAction() {
-    this.impl.endAction?.(this);
-    if (this.round >= this.rounds) this.finish(); else this.startQuestion();
-  }
+  private leadingTeam(): 0 | 1 | null { const a = this.teamScore(0), b = this.teamScore(1); return a === b ? null : a > b ? 0 : 1; }
   private finish() {
     this.enter('results');
     if (this.startedAt && !this.finished) { this.finished = true; this.deps.onFinish(this); }
   }
   /** Nobody waits for the clock when everyone is done. */
   private checkAllDone() {
-    if (this.paused || this.closed) return;
+    if (this.paused || this.closed || this.phase !== 'question') return;
     const on = this.players.filter((p) => p.connected);
-    if (!on.length) return;
-    if (this.phase === 'question' && on.every((p) => p.answered)) this.endQuestion();
-    else if (this.phase === 'action' && on.every((p) => p.acted)) this.endAction();
+    if (on.length && on.every((p) => p.answered)) this.endQuestion();
   }
 
   // ───────────── lobby extras ─────────────
@@ -329,14 +281,13 @@ export class Room implements G {
   }
 
   // ───────────── snapshots ─────────────
-  score(p: GP) { return Math.round(p.points + (this.startedAt && p.data ? this.impl.objective(this, p) : 0) + (this.phase === 'results' && !this.teamMode && this.startedAt ? p.hearts * 100 : 0)); }
-  teamScore(t: 0 | 1) {
-    const m = this.players.filter((p) => p.team === t);
-    if (!this.startedAt || !m.length) return 0;
-    // averages keep teams of different size fair
-    return Math.round(m.reduce((s, p) => s + p.points, 0) / m.length + this.impl.teamObjective!(this, t));
+  score(p: GP) { return this.startedAt ? Math.round(this.impl.score(this, p)) : 0; }
+  teamScore(t: 0 | 1) { return this.startedAt && this.players.some((p) => p.team === t) ? Math.round(this.impl.teamScore(this, t)) : 0; }
+  ranking() {
+    const tie = (p: GP) => (this.startedAt ? this.impl.tie?.(this, p) ?? 0 : 0);
+    return this.players.map((p) => ({ p, score: this.score(p), tie: tie(p) }))
+      .sort((a, b) => b.score - a.score || b.tie - a.tie || b.p.correct - a.p.correct || a.p.fastMs - b.p.fastMs);
   }
-  ranking() { return this.players.map((p) => ({ p, score: this.score(p) })).sort((a, b) => b.score - a.score || b.p.correct - a.p.correct); }
 
   private base(rank: ReturnType<Room['ranking']>): Snapshot {
     const q = this.question, showQ = ['question', 'reveal'].includes(this.phase) && q;
@@ -347,47 +298,44 @@ export class Room implements G {
       remainingMs: this.duration ? (this.paused ? this.left : Math.max(0, this.endsAt - Date.now())) : null, durationMs: this.duration || null,
       round: this.round, rounds: this.rounds, mode: this.mode, quiz: { title: this.quiz.title, grade: this.quiz.grade }, settings: this.settings,
       playerCount: this.players.length, players: rank.map(({ p, score }, i) => this.pub(p, score, i + 1)),
-      question: showQ ? { type: q.type, text: q.text, options: q.data.options, difficulty: q.difficulty, special: isSpecial(this.round), storm: isStorm(this.mode, this.round) } : null,
+      question: showQ ? { type: q.type, text: q.text, options: q.data.options, difficulty: q.difficulty, special: isSpecial(this.round) } : null,
       reveal: h && q ? { correct: (q.type === 'choice' ? q.data.correct : q.type === 'truefalse' ? q.data.truth : q.data.answer)!, explanation: q.explanation, right: h.right, wrong: h.wrong, none: h.none, distribution: h.distribution } : null,
-      answeredCount: this.players.filter((p) => p.connected && p.answered).length, actedCount: this.players.filter((p) => p.connected && p.acted).length,
-      teams: this.teamMode ? ([0, 1] as const).map((t) => {
+      answeredCount: this.players.filter((p) => p.connected && p.answered).length,
+      teams: this.teamPlay ? ([0, 1] as const).map((t) => {
         const m = this.players.filter((p) => p.team === t);
-        return { score: this.teamScore(t), size: m.length, avgAccuracy: acc(m.reduce((s, p) => s + p.correct, 0), m.reduce((s, p) => s + p.wrong, 0)), data: this.teams[t].data };
+        return { score: this.teamScore(t), size: m.length, avgAccuracy: acc(m.reduce((s, p) => s + p.correct, 0), m.reduce((s, p) => s + p.wrong, 0)), data: this.startedAt ? this.impl.teamData(this, t) : null };
       }) : null,
-      standing: !this.teamMode && this.startedAt ? this.players.filter((p) => !p.out).length : null,
-      season: this.season, events: this.events.slice(-6),
+      events: this.events.slice(-6),
     };
   }
   private pub(p: GP, score: number, rank: number): PublicPlayer {
-    return { id: p.id, nick: p.nick, avatar: p.avatar, team: p.team, connected: p.connected, score, rank, ready: p.ready, answered: p.answered, hearts: this.teamMode ? null : p.hearts, out: p.out };
+    return { id: p.id, nick: p.nick, avatar: p.avatar, team: p.team, connected: p.connected, score, rank, ready: p.ready, answered: p.answered, moved: this.phase === 'reveal' ? p.moved : 0 };
   }
   playerSnapshot(p: GP, rank = this.ranking(), base = this.base(rank)): PlayerSnapshot {
     const i = rank.findIndex((r) => r.p === p);
     // phones get the whole list only where they show it
     const players = ['lobby', 'tutorial', 'results'].includes(this.phase) ? base.players : base.players.slice(0, 5);
-    const z = p.puzzle;
     return {
       ...base, players,
       me: {
-        id: p.id, nick: p.nick, avatar: p.avatar, team: p.team, score: rank[i]?.score ?? 0, rank: i + 1, ready: p.ready, correct: p.correct, wrong: p.wrong, streak: p.streak, resource: p.res,
-        hearts: this.teamMode ? null : p.hearts, out: p.out, answer: p.answer, answered: p.answered, last: this.phase === 'question' ? null : p.last, acted: p.acted,
-        options: this.phase === 'action' && !p.acted && !z ? this.impl.options(this, p) : [], puzzle: z ? { kind: z.kind, sequence: z.sequence, options: z.options } : null,
-        data: this.startedAt ? this.impl.view(this, p) : null, outcome: p.outcome,
+        id: p.id, nick: p.nick, avatar: p.avatar, team: p.team, score: rank[i]?.score ?? 0, rank: i + 1, ready: p.ready, correct: p.correct, wrong: p.wrong, streak: p.streak,
+        moved: this.phase === 'reveal' ? p.moved : 0, answer: p.answer, answered: p.answered, last: this.phase === 'question' ? null : p.last,
+        data: this.startedAt ? this.impl.view(this, p) : null, outcome: this.phase === 'question' ? null : p.outcome,
       },
     };
   }
   hostSnapshot(rank = this.ranking(), base = this.base(rank)): HostSnapshot {
     const acc = (c: number, w: number) => (c + w ? Math.round((100 * c) / (c + w)) : null);
     const players: HostPlayer[] = rank.map(({ p }, i) => ({
-      ...base.players[i], correct: p.correct, wrong: p.wrong, accuracy: acc(p.correct, p.wrong), acted: p.acted,
+      ...base.players[i], correct: p.correct, wrong: p.wrong, accuracy: acc(p.correct, p.wrong),
       // single lucky clicks and one dropped Wi-Fi are normal; only repeated patterns are shown
       flags: [...p.flags].filter(([k, n]) => n >= (k === 'fast' ? 3 : k === 'reconnect' ? 4 : 5)).map(([key, count]) => ({ key, count })),
     }));
     const c = players.reduce((s, p) => s + p.correct, 0), w = players.reduce((s, p) => s + p.wrong, 0);
     return {
       ...base, players,
-      analytics: { correct: c, wrong: w, accuracy: acc(c, w), byDifficulty: this.byDifficulty, questions: this.history.map((h, i) => ({ round: i + 1, text: h.question.text, difficulty: h.question.difficulty, right: h.right, wrong: h.wrong, none: h.none })) },
-      showcase: this.teamMode || !this.startedAt ? [] : rank.slice(0, 3).map(({ p }) => ({ id: p.id, nick: p.nick, avatar: p.avatar, data: this.impl.view(this, p) })),
+      analytics: { correct: c, wrong: w, accuracy: acc(c, w), byDifficulty: this.byDifficulty, questions: this.history.map((h, i) => ({ round: i + 1, text: h.question.text, difficulty: h.question.difficulty as Difficulty, right: h.right, wrong: h.wrong, none: h.none })) },
+      board: this.startedAt ? this.impl.board(this) : null,
       chatLog: this.chatLog,
     };
   }

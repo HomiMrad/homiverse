@@ -1,53 +1,54 @@
-import { BUILDINGS, ISLAND_TILES, LEGEND_VALUE, LEGENDS, TREASURES } from '../../../shared/modes.ts';
-import { PASS, pick, shuffle, type GP, type Mode } from '../types.ts';
+/**
+ * Treasure Frontier, Island Grab: a right answer claims a tile, the fastest get the best ones.
+ * When the island is full, a right answer takes a tile from somebody who just answered wrong, the richest first.
+ * Nobody loses more than one tile per question, so a single mistake never empties a whole island,
+ * and a right answer that finds no land at all digs up a chest worth 1, so it always counts.
+ */
+import { islandSize } from '../../../shared/modes.ts';
+import { fair, gain, members, type G, type GP, type Mode, type Res } from '../types.ts';
 
-type Data = { tiles: string[]; open: number[]; hint: number | null; buildings: string[]; treasures: string[]; legends: string[] };
-const D = (p: GP) => p.data as Data;
-/** Every island hides the same things in a different order, so nobody starts richer. */
-const CONTENT = ['shells', 'shells', 'map', 'map', 'pearls', 'pearls', 'idol', 'crown', 'spring', 'spring', 'cove', 'cove'];
-const worth = (t: string) => (TREASURES as Record<string, number>)[t] ?? 0;
-const collection = (d: Data) => Math.round((d.treasures.reduce((s, t) => s + worth(t), 0) + d.legends.length * LEGEND_VALUE) * (d.buildings.includes('museum') ? 1.3 : 1));
+type Store = { owner: (string | null)[]; value: number[]; full: boolean };
+const S = (g: G) => g.store as Store;
+const land = (g: G, id: string) => { const s = S(g); let v = 0, n = 0; s.owner.forEach((o, i) => { if (o === id) { v += s.value[i]; n++; } }); return { value: v, tiles: n }; };
+const chests = (p: GP) => (p.data?.chests ?? 0) as number;
+const holdings = (g: G, p: GP) => { const h = land(g, p.id); return { ...h, chests: chests(p), value: h.value + chests(p) }; };
 
 export const treasure: Mode = {
-  start() {},
-  join(g, p) { p.data = { tiles: shuffle(g, CONTENT).slice(0, ISLAND_TILES), open: [], hint: null, buildings: [], treasures: [], legends: [] } satisfies Data; },
-  guard: (_g, p) => D(p).buildings.includes('lighthouse'),
-  afterQuestion(g, results) {
-    for (const { p, a } of results) {
-      if (!a.special || !a.correct) continue;
-      const left = LEGENDS.filter((l) => !D(p).legends.includes(l));
-      if (left.length) { const item = pick(g, left); D(p).legends.push(item); p.outcome = g.event('legend', { item }); }
+  start(g) {
+    const n = islandSize(g.players.length);
+    // most of the island is beach and jungle (1), some hills with gold (2), a few treasure spots (3)
+    const value = Array.from({ length: n }, (_, i): number => (i < Math.max(1, Math.round(n * 0.1)) ? 3 : i < Math.round(n * 0.4) ? 2 : 1));
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(g.rand() * (i + 1)); [value[i], value[j]] = [value[j], value[i]]; }
+    g.store = { owner: Array(n).fill(null), value, full: false } satisfies Store;
+  },
+  join(_g, p) { p.data = { chests: 0 }; },
+  resolve(g, rs, q) {
+    const s = S(g), winners = rs.filter((r) => r.correct).sort((a, b) => a.order - b.order);
+    const losers = (r: Res) => rs.filter((x) => !x.correct && x.exposed && x.p !== r.p && (!g.teamPlay || x.p.team !== r.p.team));
+    let steals = 0;
+    const robbed = new Set<GP>();
+    for (const r of winners) for (let k = 0; k < (q.special ? 2 : 1); k++) {
+      const free = s.owner.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0).sort((a, b) => s.value[b] - s.value[a] || a - b)[0];
+      if (free !== undefined) { s.owner[free] = r.p.id; gain(r.p, s.value[free]); r.p.outcome ??= g.event('tr.claimed', { n: s.value[free] }); continue; }
+      if (!s.full) { s.full = true; g.log('tr.full'); }
+      const victim = losers(r).map((x) => x.p).filter((p) => !robbed.has(p) && land(g, p.id).tiles).sort((a, b) => land(g, b.id).value - land(g, a.id).value)[0];
+      if (!victim) { r.p.data.chests++; gain(r.p, 1); r.p.outcome ??= g.event('tr.chest'); continue; }
+      const tile = s.owner.map((o, i) => (o === victim.id ? i : -1)).filter((i) => i >= 0).sort((a, b) => s.value[b] - s.value[a])[0];
+      s.owner[tile] = r.p.id; gain(r.p, s.value[tile]); gain(victim, -s.value[tile]); robbed.add(victim);
+      r.p.outcome = g.event('tr.stole', { nick: victim.nick, n: s.value[tile] });
+      victim.outcome = g.event('tr.robbed', { nick: r.p.nick, n: s.value[tile] });
+      if (steals++ < 2) g.log('tr.stoleLog', { nick: r.p.nick, victim: victim.nick });
     }
   },
-  startAction(g) { for (const p of g.players) if (p.connected && D(p).buildings.includes('market')) p.res += 2; },
-  options(_g, p) {
-    const d = D(p), cost = d.buildings.includes('harbor') ? 1 : 2;
-    const closed = d.tiles.map((_, i) => i).filter((i) => !d.open.includes(i));
-    return [
-      { id: 'explore', cost, enabled: p.res >= cost && closed.length > 0, targets: closed.map((i) => ({ id: String(i) })) },
-      ...Object.entries(BUILDINGS).filter(([b]) => !d.buildings.includes(b)).map(([b, c]) => ({ id: `buy:${b}`, cost: c, enabled: p.res >= c })),
-      PASS,
-    ];
+  score: (g, p) => holdings(g, p).value,
+  tie: (g, p) => land(g, p.id).tiles,
+  teamScore: (g, t) => fair(g, t, members(g, t).reduce((s, p) => s + holdings(g, p).value, 0)),
+  teamData(g, t) { const ids = new Set(members(g, t).map((p) => p.id)); return { tiles: S(g).owner.filter((o) => o && ids.has(o)).length }; },
+  view(g, p) {
+    const h = holdings(g, p), s = S(g), team = new Set(g.teamPlay ? members(g, p.team!).map((x) => x.id) : []);
+    // 0 free, 1 mine, 2 my team, 3 somebody else: the phone draws its own island without other players' ids
+    const map = s.owner.map((o) => (!o ? 0 : o === p.id ? 1 : team.has(o) ? 2 : 3));
+    return { ...h, free: s.owner.filter((o) => !o).length, size: s.owner.length, map, value: s.value };
   },
-  act(g, p, option, target) {
-    const d = D(p);
-    if (option.startsWith('buy:')) {
-      const b = option.slice(4) as keyof typeof BUILDINGS; p.res -= BUILDINGS[b]; d.buildings.push(b);
-      return { ok: true, event: g.event('bought', { building: b }) };
-    }
-    p.res -= d.buildings.includes('harbor') ? 1 : 2;
-    const i = Number(target), what = d.tiles[i]; d.open.push(i);
-    if (d.hint === i) d.hint = null;
-    if (what === 'spring') p.res += 4;
-    else if (what === 'cove') p.res += 1;
-    else d.treasures.push(what);
-    if (what === 'map') {
-      const best = d.tiles.map((t, k) => [worth(t), k]).filter(([, k]) => !d.open.includes(k)).sort((a, b) => b[0] - a[0])[0];
-      if (best) d.hint = best[1];
-    }
-    if (what === 'crown') g.log('crownFound', { nick: p.nick });
-    return { ok: true, event: g.event('found', { item: what, n: worth(what) }) };
-  },
-  objective: (_g, p) => collection(D(p)) + p.res * 8,
-  view: (_g, p) => { const d = D(p); return { tiles: d.tiles.map((t, i) => (d.open.includes(i) ? t : null)), hint: d.hint, buildings: d.buildings, treasures: d.treasures, legends: d.legends, worth: collection(d) }; },
+  board: (g) => ({ owner: S(g).owner, value: S(g).value }),
 };

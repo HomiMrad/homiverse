@@ -4,8 +4,8 @@ export type L = Record<Lang, string>;
 export type Difficulty = 'easy' | 'medium' | 'hard';
 /** matching / ordering are reserved: the database accepts them, the first release does not play them. */
 export type QuestionType = 'choice' | 'truefalse' | 'number';
-export type ModeId = 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild';
-export type Phase = 'lobby' | 'tutorial' | 'countdown' | 'question' | 'reveal' | 'action' | 'results';
+export type ModeId = 'homiquiz' | 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild';
+export type Phase = 'lobby' | 'tutorial' | 'countdown' | 'question' | 'reveal' | 'results';
 
 export interface Avatar {
   char: string; color: number; hair: string; hat: string; glasses: string; outfit: string; item: string; scene: string;
@@ -28,34 +28,30 @@ export interface Quiz {
 }
 
 export interface RoomSettings {
-  rounds: number; shuffle: boolean; speedBonus: boolean; timeFactor: number; actionSeconds: number;
+  rounds: number; shuffle: boolean; speedBonus: boolean; timeFactor: number;
   autoAdvance: boolean; chat: boolean; lateJoin: boolean; locked: boolean;
+  /** every mode can be played alone or in two teams */
+  teams: boolean;
 }
 
 export type Answer = number | boolean;
 
 export interface GameEvent { id: number; key: string; params: Record<string, string | number> }
 
-export interface ActionOption {
-  id: string; cost: number; enabled: boolean;
-  /** short machine-readable facts the client turns into localized text */
-  info?: Record<string, string | number | boolean>;
-  /** option needs one of these as its argument */
-  targets?: { id: string; label?: string; avatar?: Avatar }[];
-}
-export interface Puzzle { kind: 'mirror' | 'next'; sequence: number[]; options: number[][] }
 
 export interface PublicPlayer {
   id: string; nick: string; avatar: Avatar; team: 0 | 1 | null; connected: boolean; score: number; rank: number;
-  ready: boolean; answered: boolean; hearts: number | null; out: boolean;
+  ready: boolean; answered: boolean;
+  /** places gained (+) or lost (−) with the last question */
+  moved: number;
 }
 export interface HostPlayer extends PublicPlayer {
-  correct: number; wrong: number; accuracy: number | null; flags: Flag[]; acted: boolean;
+  correct: number; wrong: number; accuracy: number | null; flags: Flag[];
 }
 export interface Flag { key: 'fast' | 'duplicate' | 'reconnect' | 'spam'; count: number }
 
 export interface PublicQuestion {
-  type: QuestionType; text: L; options?: L[]; difficulty: Difficulty; special: boolean; storm: boolean;
+  type: QuestionType; text: L; options?: L[]; difficulty: Difficulty; special: boolean;
 }
 export interface Reveal {
   correct: Answer; explanation: L; right: number; wrong: number; none: number; distribution: number[];
@@ -66,15 +62,17 @@ export interface Snapshot {
   pin: string; phase: Phase; paused: boolean; hostAway: boolean; remainingMs: number | null; durationMs: number | null;
   round: number; rounds: number; mode: ModeId; quiz: { title: L; grade: number }; settings: RoomSettings;
   playerCount: number; players: PublicPlayer[]; question: PublicQuestion | null; reveal: Reveal | null;
-  answeredCount: number; actedCount: number; teams: TeamView[] | null; standing: number | null; season: string | null; events: GameEvent[];
+  answeredCount: number; teams: TeamView[] | null; events: GameEvent[];
 }
 export interface PlayerSnapshot extends Snapshot {
   me: {
     id: string; nick: string; avatar: Avatar; team: 0 | 1 | null; score: number; rank: number; ready: boolean;
-    correct: number; wrong: number; streak: number; resource: number; hearts: number | null; out: boolean;
+    correct: number; wrong: number; streak: number; moved: number;
     answer: Answer | null; answered: boolean;
-    last: { correct: boolean; answered: boolean; points: number; resource: number } | null;
-    acted: boolean; options: ActionOption[]; puzzle: Puzzle | null; data: any;
+    /** gain is in the unit of the mode: points, distance, eggs, coins, island value, paws */
+    last: { correct: boolean; answered: boolean; gain: number } | null;
+    /** what the mode shows on this phone */
+    data: any;
     outcome: GameEvent | null;
   };
 }
@@ -85,7 +83,8 @@ export interface HostSnapshot extends Snapshot {
     byDifficulty: Record<Difficulty, { correct: number; wrong: number }>;
     questions: { round: number; text: L; difficulty: Difficulty; right: number; wrong: number; none: number }[];
   };
-  showcase: { id: string; nick: string; avatar: Avatar; data: any }[];
+  /** what the mode draws on the big screen */
+  board: any;
   chatLog: ChatMessage[];
 }
 export interface ChatMessage { id: number; playerId: string; nick: string; msg: number }

@@ -44,6 +44,9 @@ for (const m of MODES) {
   const h = await open(`/host?quiz=${m.id === 'dino' ? 35 : 30}&mode=${m.id}`, { viewport: { width: 1440, height: 810 } });
   // the host drives every step here, so the screenshots below catch each screen; the automatic timing is tested on its own further down
   await h.getByRole('switch', { name: 'Po výsledku pokračovat automaticky' }).click();
+  // every mode can be played both ways: Pack Hunt is switched to teams here, Rocket Race and Egg Rush start in teams
+  const teams = m.team || m.id === 'wild', sw = h.getByRole('switch', { name: 'Hrát ve dvou týmech' });
+  assert.equal(await sw.isChecked(), m.team, `${m.id} starts ${m.team ? 'in teams' : 'solo'}`); if (teams !== m.team) await sw.click();
   await h.getByRole('button', { name: 'Vytvořit místnost' }).click(); await h.waitForURL('**/host/room'); const pin = (await h.locator('.pin').getAttribute('aria-label'))!.replace(/ /g, '');
   // the QR code on the screen really contains the join address
   await h.locator('img.qr').waitFor(); const { default: jsQR } = await import('jsqr'); const px = await h.evaluate(async () => { const i = document.querySelector('img.qr') as HTMLImageElement; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 400; const g = c.getContext('2d')!; g.drawImage(i, 0, 0, 400, 400); return [...g.getImageData(0, 0, 400, 400).data]; }); const url = (jsQR as any)(new Uint8ClampedArray(px), 400, 400).data as string; assert.ok(url.endsWith(`/join/${pin}`), url);
@@ -55,7 +58,9 @@ for (const m of MODES) {
     await p.locator('#nick').fill(n); await p.getByRole('button', { name: en ? 'Enter the game' : 'Vstoupit do hry' }).click(); await p.waitForURL('**/game'); await p.locator('.me-card').waitFor(); phones.push(p);
   }
   await h.locator('.crowd li').nth(3).waitFor(); await phones[0].getByRole('button', { name: 'Hodně štěstí!' }).click(); await h.getByText('Hodně štěstí!').waitFor(); await phones[1].locator('.chat-log').getByText('Good luck!').waitFor(); await look(h, `${m.id}-1-lobby`); await look(phones[0], `${m.id}-1-lobby-phone`, true);
-  await h.getByRole('button', { name: 'Spustit hru' }).click(); for (const p of phones) await p.locator('.ptut').waitFor(); await look(phones[1], `${m.id}-2-tutorial-phone`); await phones[1].getByRole('button', { name: 'Skip tutorial' }).click(); await phones[1].getByText('Waiting for the host').waitFor(); for (let k = 0; k < 2; k++) await phones[0].getByRole('button', { name: 'Další' }).click(); await phones[0].getByRole('button', { name: 'Rozumím' }).click(); await h.getByText('Připraveno: 2 z 4').waitFor(); await look(h, `${m.id}-2-tutorial`);
+  await h.getByRole('button', { name: 'Spustit hru' }).click(); for (const p of phones) await p.locator('.ptut').waitFor(); await look(phones[1], `${m.id}-2-tutorial-phone-en`); await look(phones[0], `${m.id}-2-tutorial-phone`);
+  await phones[1].getByRole('button', { name: 'Got it' }).click(); await phones[1].getByText('Waiting for the host').waitFor(); await phones[0].getByRole('button', { name: 'Rozumím' }).click(); await h.getByText('Připraveno: 2 z 4').waitFor(); await look(h, `${m.id}-2-tutorial`);
+  assert.equal(await h.locator('.tut-host li').count(), teams ? 3 : 2, 'two rules, plus the team rule in teams');
   await h.getByRole('button', { name: 'Začít hrát' }).click();
   const room = srv.rooms.map.get(pin)!, rounds = room.rounds, shot = new Set<string>();
   for (let r = 1; r <= rounds; r++) {
@@ -67,21 +72,18 @@ for (const m of MODES) {
       const a = (i === 2 && r % 2) || (i === 3 && r % 3 === 0) ? wrong(srv, pin) : right(srv, pin);
       if (q.type === 'choice') await p.locator('.opt').nth(a).click(); else if (q.type === 'truefalse') await p.locator('.opt').nth(a ? 0 : 1).click();
       else { if (a < 0) await p.locator('.keypad .fn').first().click(); for (const c of String(Math.abs(a))) await p.locator('.keypad > div').first().getByText(c === '.' ? (i === 1 ? '.' : ',') : c, { exact: true }).click(); await p.locator('.keypad .primary').click(); }
-      if (i === 0) { await p.locator('.wait').waitFor(); if (r === 1) await look(p, `${m.id}-4-sent-phone`); }
+      if (i === 0) { await p.locator('.wait .my-status').waitFor(); if (r === 1 || r === 6) await look(p, `${m.id}-4-sent-${r}-phone`); }
     }
     for (const p of phones) await p.locator('.rv').waitFor(); if (r === 1) { await look(h, `${m.id}-5-reveal`); await look(phones[0], `${m.id}-5-right-phone`); await look(phones[2], `${m.id}-5-wrong-phone`); }
-    await h.getByRole('button', { name: 'Dál' }).click(); for (const p of phones) await p.locator('.act').waitFor(); if (r === 5 || r === 2) await look(phones[0], `${m.id}-6-move-${r}-phone`, true);
-    for (const [i, p] of phones.entries()) {
-      const moves = p.locator('.moves button:not(:disabled):not(.save)'), n = await moves.count();
-      if (!n) { await p.locator('.moves .save').click().catch(() => {}); continue; }
-      await moves.nth((r + i) % n).click(); await p.waitForTimeout(120);
-      if (await p.locator('button.tile').count()) { if (r < 3 && !i) await look(p, `${m.id}-7-island-phone`); await p.locator('button.tile').nth(r % 3).click(); } else if (await p.locator('.targets button').count()) { if (!shot.has('t')) { shot.add('t'); await look(p, `${m.id}-7-targets-phone`); } await p.locator('.targets button').first().click(); await p.waitForTimeout(120); }
-      if (await p.locator('.pz-opts button').count()) { if (!shot.has('z')) { shot.add('z'); await look(p, `${m.id}-7-puzzle-phone`); } const z = room.players.find((x) => x.nick === names[i])!.puzzle; await p.locator('.pz-opts button').nth(z ? z.right : 0).click(); }
-      if (i === 2 && r === rounds - 2) { await look(h, `${m.id}-6-world`); await look(phones[0], `${m.id}-8-done-phone`, true); }
-    }
+    if (r === rounds - 1) { await look(h, `${m.id}-6-board`); await look(phones[3], `${m.id}-6-reveal-small-phone`); }
+    // the game is on the big screen and on every phone
+    assert.equal(await h.locator('.mode-board').count(), 1, `${m.id}: board on the big screen`);
+    if (teams) assert.equal(await h.locator('.mode-board .team-score').count(), 1, `${m.id}: team score on the big screen`);
+    await h.getByRole('button', { name: 'Dál' }).click();
+    if (r < rounds) for (const p of phones) await p.locator('.q-text').first().waitFor({ timeout: 20000 });
     if (r === 4) { await h.getByRole('tab', { name: 'Přehled' }).click(); await look(h, `${m.id}-9-stats`, true); await h.getByRole('tab', { name: 'Pořadí' }).click(); }
   }
-  await h.locator('.podium').waitFor(); for (const p of phones) await p.locator('.presults').waitFor(); await h.waitForTimeout(900); await look(h, `${m.id}-10-results`, true); await look(phones[0], `${m.id}-10-results-phone`, true); await look(phones[1], `${m.id}-10-results-phone-en`, true); assert.doesNotMatch(await phones[1].locator('body').innerText(), /Výsledky|Vítěz|bodů|místo/);
+  await h.locator('.podium').waitFor(); for (const p of phones) await p.locator('.presults').waitFor(); await h.waitForTimeout(900); await look(h, `${m.id}-10-results`, true); await look(phones[0], `${m.id}-10-results-phone`, true); await look(phones[1], `${m.id}-10-results-phone-en`, true); assert.doesNotMatch(await phones[1].locator('body').innerText(), /Výsledky|Vítěz|bodů|místo|vajec|políč|stopy/);
   await h.getByRole('button', { name: 'Hostovat další hru' }).click(); await h.waitForURL('**/host'); await phones[0].getByText('Hostitel zavřel místnost').waitFor(); ok(`${m.id}: whole game with ${rounds} questions, pause, reload of host and player`); for (const p of [h, ...phones]) await p.context().close();
 }
 
@@ -96,7 +98,7 @@ if (!only || only === 'timing') {
     await p.getByRole('button', { name: 'Vstoupit do hry' }).click(); await p.waitForURL('**/game'); phones.push(p);
   }
   await h.getByRole('button', { name: 'Spustit hru' }).click();
-  for (const p of phones) { await p.locator('.ptut').waitFor(); await p.getByRole('button', { name: 'Přeskočit' }).click(); }
+  for (const p of phones) { await p.locator('.ptut').waitFor(); await p.getByRole('button', { name: 'Rozumím' }).click(); }
   await h.getByRole('button', { name: 'Začít hrát' }).click();
   for (const p of phones) await p.locator('.q-text').first().waitFor({ timeout: 20000 });
   const q = room.question!;
