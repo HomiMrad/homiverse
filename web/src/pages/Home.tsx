@@ -8,7 +8,7 @@ import { useI18n } from '../i18n/index.tsx';
 import { play } from '../lib.ts';
 import { ModeArt } from '../scenes/Scenes.tsx';
 
-const av = (char: string, o: Partial<A> = {}): A => ({ char, color: 0, hair: 'none', hat: 'none', glasses: 'none', outfit: 'none', item: 'none', scene: 'space', ...o });
+const av = (char: string, o: Partial<A> = {}): A => ({ char, color: 0, hair: 'none', hat: 'none', glasses: 'none', outfit: 'none', item: 'none', scene: 'space', ride: 'hoverboard', pet: 'none', trail: 'none', ...o });
 const TASKS: [number, number][] = [[-3, 5], [2, -6], [-1, -3], [4, -5], [-5, 8], [0, -4]];
 const R = 1220, CX = 720, CY = 1400, STEP = 3.5;
 /** The number line is the horizon of a planet. Tapping a number makes the fox jump there. */
@@ -36,7 +36,7 @@ export function Home() {
   return <Page className="home">
     <section className="hero"><h1>{t('app.tagline')}</h1><div className="hero-side"><p>{t('home.lead')}</p><PinForm /><div className="row"><Link className="btn dark" to="/host">{t('home.hostBtn')}</Link><Link className="btn ghost" to="/quizzes">{t('home.exploreBtn')}</Link></div><small>{t('home.noAccount')}</small></div></section>
     <NumberPlanet />
-    <section className="band worlds"><h2>{t('home.modesTitle')}</h2><div className="worlds-list">{MODES.map((m) => <Link key={m.id} to={`/host?mode=${m.id}`} className={`world w-${m.id}`}><ModeArt mode={m.id} /><div><h3>{t(`mode.${m.id}`)}</h3><p className="sub">{t(`modeSub.${m.id}`)}</p><p>{t(`modeText.${m.id}`)}</p><span className="pill">{t(m.team ? 'host.team' : 'host.solo')}</span></div></Link>)}</div></section>
+    <section className="band worlds"><h2>{t('home.modesTitle')}</h2><div className="worlds-list">{MODES.map((m) => <Link key={m.id} to={`/host?mode=${m.id}`} className={`world w-${m.id}`}><ModeArt mode={m.id} /><div><h3>{t(`mode.${m.id}`)}</h3><p className="sub">{t(`modeSub.${m.id}`)}</p><p>{t(`modeText.${m.id}`)}</p><span className="pill">{m.id === 'sums' ? t('host.minPlayers', { n: 3 }) : t(m.team ? 'host.team' : 'host.solo')}</span></div></Link>)}</div></section>
     <section className="band how"><h2>{t('home.howTitle')}</h2><ol>{(['home.how1', 'home.how2', 'home.how3'] as const).map((k) => <li key={k}>{t(k)}</li>)}</ol></section>
     <section className="band maths"><div><h2>{t('home.mathTitle')}</h2><p>{t('home.mathText')}</p><Link className="btn dark" to="/quizzes?grade=6">{t('home.mathBtn')}</Link></div><p className="maths-art" aria-hidden><span>−7</span><span>−3</span><span>0</span><span>+4</span></p></section>
   </Page>;

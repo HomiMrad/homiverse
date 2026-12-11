@@ -11,6 +11,7 @@ import type { Db } from './db.ts';
 import { migrate, seed } from './db.ts';
 import { Limiter } from './limit.ts';
 import { log } from './log.ts';
+import { practiceTopics } from './practice.ts';
 import { Rooms } from './rooms.ts';
 
 const lan = () => Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
@@ -51,6 +52,8 @@ export async function createApp(db: Db, opt: { timeScale?: number; webDir?: stri
     const [subjects, topics, quizzes] = await Promise.all([db.query(`SELECT * FROM subjects ORDER BY id`), listTopics(db), listQuizzes(db)]);
     r.json({ subjects: subjects.rows, topics, quizzes });
   });
+  const practice = practiceTopics();
+  api.get('/practice', (_q, r) => { r.json(practice); });
   api.get('/modes', async (_q, r) => { r.json((await db.query(`SELECT id, enabled FROM modes`)).rows); });
 
   const a = express.Router();

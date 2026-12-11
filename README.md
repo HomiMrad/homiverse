@@ -14,9 +14,28 @@ If Windows asks about the firewall, allow private networks. Some school Wi-Fi ne
 
 The black window shows the **administrator code** on the very first start. Write it down, it opens `/admin`.
 
-## The six games
+## Hosting a game
 
-Every game is played the same way: a question, an answer, and straight on to the next question. There are no extra moves to learn. Every mode can be played alone or in two teams; the host chooses on the setup page.
+1. **Topic.** Pick a grade and a topic, for example *Negative numbers*. Problems are generated fresh for every game, so a class never runs out and never sees the same problem twice in one game. Negative numbers can be narrowed to one part (adding, the number line, word problems…). Own quizzes from the administration are under **Own quizzes**.
+2. **Game.** Among Sums or one of the six quiz games.
+3. **Difficulty.** Easy, medium, hard, or getting harder.
+
+## Among Sums
+
+A spaceship mission for 3 or more players, about 10 minutes.
+
+- Everybody rides around the ship on their phone (joystick on the left side, or arrow keys and E on a laptop).
+- **Mathematicians** repair the ship: each task is a console with a chain of three problems. A wrong answer locks the console for 3 seconds, shows the right answer, and swaps the problem. Every repair fills the shared repair bar.
+- **Physicists** (about one in seven players, secret) only pretend. They knock mathematicians out with a ruler, hop through vents, turn off the lights or overheat the reactor.
+- Find someone knocked out? **Report** it, or press the **emergency button** in the Dome (once each). The class talks out loud for 15 seconds, then everybody votes on their phone. Preset phrases ("I suspect …", "… was with me") replace typing.
+- Mathematicians win by repairing the whole ship or voting out every physicist. Physicists win when they are as many as the mathematicians, when the reactor overheats, or when time runs out.
+- Knocked-out mathematicians become ghosts and can still finish their tasks.
+- The big screen shows the ship, the repair bar, alarms and the meetings, never where anybody is.
+- Settings: length (6 to 15 minutes), number of physicists, tasks per player, ruler recharge, meeting length, whether the role of a voted-out player is revealed.
+
+## The quiz games
+
+Every game is played the same way: a question, an answer, and straight on to the next question. Every mode can be played alone or in two teams.
 
 | Game | In one sentence | Every 4th question |
 | --- | --- | --- |
@@ -28,6 +47,10 @@ Every game is played the same way: a question, an answer, and straight on to the
 | **Wild Kingdom**, Pack Hunt | The fastest right answer makes you the alpha, and the alpha catches paw prints from everyone who got it wrong. | Full moon: everything double |
 
 In teams, team totals are scaled to the bigger team, so a team of three can beat a team of four.
+
+## Avatars and coins
+
+Players pick a character, colour, hair, hat, glasses, clothes, an item, a pet, a ride for the ship (hoverboard, saucer, rocket…), a trail and a background. Most items are free. Some cost coins, which players earn by playing (10 for taking part, 3 per right answer, 20 for a top-three place or a win in Among Sums). Coins are saved in the browser only: nothing is stored on the server and nothing can be bought with money.
 
 ## Put it on the internet
 

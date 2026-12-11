@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { MODES } from '../shared/modes.ts';
+import { MODES as ALL_MODES } from '../shared/modes.ts';
+// Among Sums has no questions in rounds; it has its own tests in sums.test.ts
+const MODES = ALL_MODES.filter((m) => m.id !== 'sums');
 import type { HostSnapshot, ModeId } from '../shared/types.ts';
 import { Client, host, player, right, startServer, until, wait, wrong, type Srv } from './helpers.ts';
 

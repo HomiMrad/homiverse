@@ -40,7 +40,7 @@ if (!only || only === 'pages') {
 
 const names = ['Liška Ema', 'Kuba', 'Štěpán 7', 'Zuzka'];
 for (const m of MODES) {
-  if (only && only !== m.id) continue;
+  if ((only && only !== m.id) || m.id === 'sums') continue;
   const h = await open(`/host?quiz=${m.id === 'dino' ? 35 : 30}&mode=${m.id}`, { viewport: { width: 1440, height: 810 } });
   // the host drives every step here, so the screenshots below catch each screen; the automatic timing is tested on its own further down
   await h.getByRole('switch', { name: 'Po výsledku pokračovat automaticky' }).click();
@@ -85,6 +85,69 @@ for (const m of MODES) {
   }
   await h.locator('.podium').waitFor(); for (const p of phones) await p.locator('.presults').waitFor(); await h.waitForTimeout(900); await look(h, `${m.id}-10-results`, true); await look(phones[0], `${m.id}-10-results-phone`, true); await look(phones[1], `${m.id}-10-results-phone-en`, true); assert.doesNotMatch(await phones[1].locator('body').innerText(), /Výsledky|Vítěz|bodů|místo|vajec|políč|stopy/);
   await h.getByRole('button', { name: 'Hostovat další hru' }).click(); await h.waitForURL('**/host'); await phones[0].getByText('Hostitel zavřel místnost').waitFor(); ok(`${m.id}: whole game with ${rounds} questions, pause, reload of host and player`); for (const p of [h, ...phones]) await p.context().close();
+}
+
+// Among Sums in real Chrome: the new setup, roles, the ship, a task, sabotage, a knockout, a meeting and the end.
+if (!only || only === 'sums') {
+  const { TASKS } = await import('../shared/sums.ts');
+  const h = await open('/host', { viewport: { width: 1440, height: 900 } });
+  await h.getByRole('button', { name: /Záporná čísla/ }).click(); await h.getByRole('button', { name: 'Násobení záporných čísel' }).click();
+  await h.getByRole('radio', { name: 'Těžká' }).click(); await look(h, 'sums-0-setup', true);
+  await h.getByRole('button', { name: 'Vytvořit místnost' }).click(); await h.waitForURL('**/host/room');
+  const pin = (await h.locator('.pin').getAttribute('aria-label'))!.replace(/ /g, ''), room = srv.rooms.map.get(pin)!;
+  assert.equal(room.quiz.title.cs, 'Násobení záporných čísel'); assert.equal(room.quiz.difficulty, 'hard');
+  const phones: Page[] = [];
+  for (const [i, n] of ['Ada', 'Bořek', 'Cecílie', 'Dan'].entries()) {
+    const p = await open(`/join/${pin}`, i === 3 ? { ...PHONE, viewport: { width: 360, height: 640 } } : PHONE, i === 1 ? 'en' : 'cs');
+    await p.locator('#nick').fill(n); await p.getByRole('button', { name: i === 1 ? 'Enter the game' : 'Vstoupit do hry' }).click(); await p.waitForURL('**/game'); phones.push(p);
+    if (i === 1) { assert.equal(await h.getByRole('button', { name: 'Spustit hru' }).isDisabled(), true, 'two players are not enough'); }
+  }
+  await look(h, 'sums-1-lobby');
+  await h.getByRole('button', { name: 'Spustit hru' }).click(); await phones[0].locator('.ptut').waitFor(); await look(phones[0], 'sums-2-tutorial-phone');
+  await h.getByRole('button', { name: 'Začít hrát' }).click();
+  for (const p of phones) await p.locator('.role-card').waitFor(); await look(phones[0], 'sums-3-role-phone'); await look(phones[1], 'sums-3-role-phone-en'); await look(h, 'sums-3-roles');
+  assert.equal(await h.locator('.role-card').count(), 0, 'the big screen never shows a role');
+  for (const p of phones) await p.locator('.sums-canvas').waitFor({ timeout: 10000 }); await h.locator('.sums-map').waitFor();
+  const g = room.sums!, sp = (i: number) => g.sp.get(room.players[i].id)!;
+  const mi = room.players.findIndex((p) => g.sp.get(p.id)!.role === 'math'), pi = room.players.findIndex((p) => g.sp.get(p.id)!.role === 'phys');
+  await phones[mi].waitForTimeout(900); await look(phones[mi], 'sums-4-ship-phone'); await look(phones[3], 'sums-4-ship-small-phone'); await look(h, 'sums-4-ship');
+  // the arrow keys drive, and the server follows
+  const x0 = sp(mi).x; await phones[mi].keyboard.down('ArrowRight'); await phones[mi].waitForTimeout(700); await phones[mi].keyboard.up('ArrowRight'); await phones[mi].waitForTimeout(400);
+  if (!(sp(mi).x > x0 + 1)) problems.push(`sums: driving right moved the server position only from ${x0} to ${sp(mi).x}`);
+  // a whole task: three problems at a console
+  const t = sp(mi).tasks[0]; Object.assign(sp(mi), { x: TASKS[t.id].x + 0.3, y: TASKS[t.id].y + 0.5, fix: true });
+  await phones[mi].locator('.act.use:not([disabled])').waitFor(); await phones[mi].locator('.act.use').click(); await phones[mi].locator('.task-panel').waitFor(); await look(phones[mi], 'sums-5-task-phone');
+  for (let k = 0; k < 3; k++) {
+    const q = sp(mi).problem!.q, key = sp(mi).problem!.key;
+    if (q.type === 'choice') await phones[mi].locator('.task-panel .opt').nth(q.data.correct!).click();
+    else { const a = q.data.answer!; if (a < 0) await phones[mi].locator('.keypad .fn').first().click(); for (const c of String(Math.abs(a))) await phones[mi].locator('.keypad > div').first().getByText(c === '.' ? ',' : c, { exact: true }).click(); await phones[mi].locator('.keypad .primary').click(); }
+    await phones[mi].waitForFunction(() => !document.querySelector('.task-panel .fb'), null, { timeout: 5000 }).catch(() => {});
+    if (sp(mi).problem && sp(mi).problem!.key === key) problems.push('sums: a right answer did not move the task on');
+  }
+  await phones[mi].locator('.task-panel').waitFor({ state: 'detached' }); if (g.done !== 1) problems.push(`sums: task bar shows ${g.done} tasks done, expected 1`);
+  await h.waitForTimeout(700); assert.match(await h.locator('.sh-top .bar b').innerText(), /[1-9]\d* %/);
+  // the physicist: lights out, then a knockout
+  const vi = room.players.findIndex((p, i) => i !== mi && g.sp.get(p.id)!.role === 'math');
+  Object.assign(sp(pi), { x: 20, y: 21.5, kill: 0, fix: true }); Object.assign(sp(vi), { x: 21, y: 21.5, fix: true });
+  await phones[pi].locator('.act.kill:not([disabled])').waitFor(); await look(phones[pi], 'sums-6-physicist-phone');
+  await phones[pi].locator('.act.sab').click(); await phones[pi].getByRole('button', { name: phones[pi] === phones[1] ? 'Turn off the lights' : 'Zhasnout světla' }).click();
+  await phones[mi].locator('.banner.warn').waitFor(); await look(phones[mi], 'sums-7-lights-phone'); await look(h, 'sums-7-lights');
+  await phones[pi].locator('.act.kill').click(); await phones[vi].locator('.banner.ghost').waitFor(); await look(phones[vi], 'sums-8-ghost-phone');
+  // the finder reports, everybody talks and votes
+  Object.assign(sp(mi), { x: 22.2, y: 21.5, fix: true }); await phones[mi].locator('.act.report:not([disabled])').waitFor(); await phones[mi].locator('.act.report').click();
+  for (const p of phones) await p.locator('.meeting').waitFor(); await h.locator('.meeting.host').waitFor(); await look(phones[mi], 'sums-9-meeting-phone'); await look(h, 'sums-9-meeting');
+  g.meeting!.left = g.meeting!.startedLeft - 16_000; await phones[mi].waitForTimeout(400);
+  await phones[mi].getByRole('button', { name: phones[mi] === phones[1] ? 'I suspect…' : 'Podezírám…' }).click(); await phones[mi].locator('.phrases .who button').nth(0).click();
+  await h.locator('.m-chat-big li').first().waitFor();
+  const physNick = room.players[pi].nick;
+  for (const [i, p] of phones.entries()) { if (i === vi) continue; await p.locator('.crew li', { hasText: physNick }).locator('button').click(); await p.locator('.vote-row .btn.danger').click(); }
+  await phones[mi].locator('.eject').waitFor({ timeout: 8000 }); await look(phones[mi], 'sums-10-eject-phone'); await look(h, 'sums-10-eject');
+  await h.locator('.sums-host-res').waitFor({ timeout: 15000 }); for (const p of phones) await p.locator('.sums-res').waitFor();
+  await look(h, 'sums-11-results', true); await look(phones[mi], 'sums-11-results-phone', true); await look(phones[1], 'sums-11-results-phone-en', true);
+  assert.match(await phones[mi].locator('.sums-res .win').innerText(), /Matematici vyhráli|Mathematicians win/);
+  assert.ok(await phones[mi].locator('.coins-earned').isVisible(), 'coins after a game');
+  ok('Among Sums: setup, roles, driving, a whole task, lights out, a knockout, a meeting with chat and votes, the end and coins');
+  for (const p of [h, ...phones]) await p.context().close();
 }
 
 // Every phone keeps its own result on screen: a moment when right, longer when wrong so the answer can be read.

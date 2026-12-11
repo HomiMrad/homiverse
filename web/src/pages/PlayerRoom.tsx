@@ -11,12 +11,14 @@ import type { Key } from '../i18n/cs.ts';
 import { play, seat, send, useCountdown, useRoom, useWakeLock } from '../lib.ts';
 import { Backdrop, Moved, MyStatus, teamKey, Unit } from '../scenes/Scenes.tsx';
 import { answerText, Badges, Podium, TeamWinner } from './HostRoom.tsx';
+import { SumsPlay, SumsResults, SumsRole } from '../sums/SumsPlayer.tsx';
+import { Coins } from '../components/AvatarEditor.tsx';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 type P = { s: PlayerSnapshot };
 
 /** Phones often have no minus key on the number keyboard, so the game brings its own. */
-function Keypad({ send: go, busy }: { send(n: number): void; busy: boolean }) {
+export function Keypad({ send: go, busy }: { send(n: number): void; busy: boolean }) {
   const { t, lang } = useI18n(), [v, set] = useState(''), sep = lang === 'cs' ? ',' : '.', value = Number(v.replace(',', '.')), ok = /\d/.test(v) && Number.isFinite(value);
   const key = (k: string) => set((x) => (k === '-' ? (x.startsWith('-') ? x.slice(1) : `-${x}`) : k === '<' ? x.slice(0, -1) : k === '.' ? (/[.,]/.test(x) ? x : `${/\d/.test(x) ? x : `${x}0`}${sep}`) : x.replace(/\D/g, '').length >= 9 ? x : x + k));
   const enter = () => { if (ok && !busy) go(value); };
@@ -69,9 +71,11 @@ export function PlayerRoom() {
   useEffect(() => { if (!s) return; if (last.current && last.current !== s.phase) { if (s.phase === 'reveal') { play(s.me.last?.correct ? 'correct' : 'wrong'); navigator.vibrate?.(s.me.last?.correct ? 40 : [30, 60, 30]); } if (s.phase === 'countdown') play('start'); if (s.phase === 'results') play('end'); scrollTo({ top: 0 }); } last.current = s.phase; }, [s?.phase]);
   if (gone) return <div className="center-page"><Logo /><ErrorNote code={gone} /><Link className="btn primary" to="/join">{t('join.title')}</Link></div>;
   if (!s) return <div className="center-page"><Logo /><p role="status">{online ? t('ui.loading') : t('pg.reconnect')}</p></div>;
-  const playing = !['lobby', 'tutorial', 'results'].includes(s.phase);
+  const playing = !['lobby', 'tutorial', 'results'].includes(s.phase) && s.mode !== 'sums';
   return <div className={`phone m-${s.mode} ph-${s.phase}`}><Backdrop mode={s.mode} /><header className="phone-top">{playing ? <><Avatar a={s.me.avatar} size={42} /><p className="who"><b>{s.me.nick}</b><span>{t('pg.rank', { n: s.me.rank })}</span></p><p className="res"><Unit mode={s.mode} n={s.me.score} size={24} /></p></> : <><Logo size={18} /><span className="grow" /><LangSwitch /></>}<Prefs />{s.phase !== 'results' && <button type="button" className="icon-btn" aria-label={t('lob.leave')} title={t('lob.leave')} onClick={() => setLeave(true)}><svg viewBox="0 0 24 24" width="20" aria-hidden><path d="M10 4H5v16h5M14 8l5 4-5 4M19 12H9" fill="none" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}</header>
     {(!online || s.paused || s.hostAway) && <p className="strip" role="status">{t(!online ? 'pg.reconnect' : s.hostAway ? 'pg.hostAway' : 'ctl.paused')}</p>}
-    <main id="main">{s.phase === 'lobby' && <Lobby s={s} chat={chat} />}{s.phase === 'tutorial' && <Tutorial s={s} />}{s.phase === 'countdown' && <p key={time.secs} className="big-count">{Math.max(1, time.secs)}</p>}{s.phase === 'question' && <Question key={s.round} s={s} {...time} />}{s.phase === 'reveal' && <Reveal key={s.round} s={s} />}{s.phase === 'results' && <Results s={s} />}</main>
+    <main id="main">{s.phase === 'lobby' && <Lobby s={s} chat={chat} />}{s.phase === 'tutorial' && <Tutorial s={s} />}
+      {s.mode === 'sums' ? <>{s.phase === 'countdown' && <SumsRole s={s} />}{s.phase === 'mission' && <SumsPlay s={s} />}{s.phase === 'results' && <><SumsResults s={s} /><Coins s={s} /></>}</>
+        : <>{s.phase === 'countdown' && <p key={time.secs} className="big-count">{Math.max(1, time.secs)}</p>}{s.phase === 'question' && <Question key={s.round} s={s} {...time} />}{s.phase === 'reveal' && <Reveal key={s.round} s={s} />}{s.phase === 'results' && <><Results s={s} /><Coins s={s} /></>}</>}</main>
     {leave && <Confirm text={t('lob.leaveAsk')} yes={t('lob.leave')} onNo={() => setLeave(false)} onYes={async () => { await send('player:leave'); seat.set('player', null); go('/'); }} />}</div>;
 }

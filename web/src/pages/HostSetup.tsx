@@ -1,29 +1,66 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { DEFAULT_SETTINGS, defaultTeams, MODES } from '../../../shared/modes.ts';
-import type { ModeId, RoomSettings } from '../../../shared/types.ts';
+import { MIN_PLAYERS, SUMS_CHOICES, SUMS_DEFAULTS } from '../../../shared/sums.ts';
+import type { ModeId, PracticeDifficulty, PracticeTopic, RoomSettings, SumsSettings } from '../../../shared/types.ts';
 import { ErrorNote, Load, Page, Select, Toggle } from '../components/ui.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { seat, send, useApi, type Library as Lib } from '../lib.ts';
 import { ModeArt } from '../scenes/Scenes.tsx';
 import { QuizList, type Filter } from './Library.tsx';
 
+const LEVELS: PracticeDifficulty[] = ['easy', 'medium', 'hard', 'rising'];
+const ROUNDS = [5, 8, 10, 12, 15, 20, 25, 30];
+
+/** Three steps: what to practise, which game, how hard. Problems are generated fresh for every game. */
 export function HostSetup() {
-  const { t, l } = useI18n(), go = useNavigate(), [sp, setSp] = useSearchParams(), lib = useApi<Lib>('/library'), modes = useApi<{ id: ModeId; enabled: boolean }[]>('/modes');
-  const [f, setF] = useState<Filter>({ subject: 0, grade: 0, topic: 0, diff: '', q: '' }), [s, setS] = useState<Partial<RoomSettings>>({}), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), old = seat.last('host');
-  if (!lib.data || !modes.data) return <Page><h1>{t('host.title')}</h1><Load error={lib.error ?? modes.error} retry={() => { lib.reload(); modes.reload(); }} /></Page>;
-  const quiz = lib.data.quizzes.find((z) => z.id === Number(sp.get('quiz'))), open = MODES.filter((m) => modes.data!.find((x) => x.id === m.id)?.enabled), mode = (open.find((m) => m.id === sp.get('mode')) ?? open[0]).id;
-  const param = (k: string, v: string | null) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); setSp(n, { replace: true }); };
-  const cfg: RoomSettings = { ...DEFAULT_SETTINGS, rounds: Math.min(DEFAULT_SETTINGS.rounds, quiz?.questionCount ?? 12), teams: defaultTeams(mode), ...s };
-  const set = (p: Partial<RoomSettings>) => setS({ ...s, ...p });
-  const counts = quiz ? [...new Set([5, 8, 10, 12, 15, 20, 25, quiz.questionCount])].filter((n) => n <= quiz.questionCount).sort((a, b) => a - b) : [];
-  const create = async () => { setBusy(true); setError(null); const r = await send<{ pin: string; hostToken: string }>('host:create', { quizId: quiz!.id, mode, settings: cfg }); setBusy(false); if (!r.ok) return setError(r.error); seat.set('host', { pin: r.pin, token: r.hostToken }); go('/host/room'); };
+  const { t, l } = useI18n(), go = useNavigate(), [sp, setSp] = useSearchParams();
+  const topics = useApi<PracticeTopic[]>('/practice'), modes = useApi<{ id: ModeId; enabled: boolean }[]>('/modes'), lib = useApi<Lib>('/library');
+  const [f, setF] = useState<Filter>({ subject: 0, grade: 0, topic: 0, diff: '', q: '' }), [s, setS] = useState<Partial<RoomSettings>>({}), [sums, setSums] = useState<Partial<SumsSettings>>({});
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), old = seat.last('host');
+  if (!topics.data || !modes.data) return <Page><h1>{t('host.title')}</h1><Load error={topics.error ?? modes.error} retry={() => { topics.reload(); modes.reload(); }} /></Page>;
+  const param = (p: Record<string, string | null>) => { const n = new URLSearchParams(sp); for (const [k, v] of Object.entries(p)) v === null ? n.delete(k) : n.set(k, v); setSp(n, { replace: true }); };
+  const grade = Number(sp.get('grade')) || 6, own = sp.get('own') === '1' || sp.has('quiz');
+  const topic = topics.data.find((x) => x.id === sp.get('topic')) ?? null, focus = sp.get('focus') === null ? null : Number(sp.get('focus'));
+  const quiz = own ? lib.data?.quizzes.find((z) => z.id === Number(sp.get('quiz'))) ?? null : null;
+  const picked = own ? !!quiz : !!topic;
+  const open = MODES.filter((m) => modes.data!.find((x) => x.id === m.id)?.enabled), mode = (open.find((m) => m.id === sp.get('mode')) ?? open[0]).id;
+  const level = (LEVELS.includes(sp.get('level') as PracticeDifficulty) ? sp.get('level') : 'rising') as PracticeDifficulty;
+  const max = quiz ? quiz.questionCount : 30, rounds = [...new Set(ROUNDS.filter((n) => n <= max).concat(quiz ? [quiz.questionCount] : []))].sort((a, b) => a - b);
+  const cfg: RoomSettings = { ...DEFAULT_SETTINGS, rounds: Math.min(DEFAULT_SETTINGS.rounds, max), teams: defaultTeams(mode), ...s };
+  const sc: SumsSettings = { ...SUMS_DEFAULTS, ...sums };
+  const set = (p: Partial<RoomSettings>) => setS({ ...s, ...p }), setSum = (p: Partial<SumsSettings>) => setSums({ ...sums, ...p });
+  const grades = [...new Set(topics.data.map((x) => x.grade))].sort((a, b) => a - b);
+  const create = async () => {
+    setBusy(true); setError(null);
+    const body = { mode, settings: { ...cfg, sums: sc }, ...(own ? { quizId: quiz!.id } : { practice: { topic: topic!.id, focus, difficulty: level } }) };
+    const r = await send<{ pin: string; hostToken: string }>('host:create', body);
+    setBusy(false); if (!r.ok) return setError(r.error);
+    seat.set('host', { pin: r.pin, token: r.hostToken }); go('/host/room');
+  };
+  const minutes = (n: number) => t('set.minutes', { n });
   return <Page><h1>{t('host.title')}</h1>
     {old && <p className="notice">{t('host.resume')} ({old.pin}) <Link className="btn small" to="/host/room">{t('host.resumeBtn')}</Link></p>}
-    <section className="step"><h2>{t('host.step1')}</h2>{quiz ? <div className={`picked g${quiz.grade}`}><b className="quiz-grade">{quiz.grade}</b><div><h3>{l(quiz.title)}</h3><ul className="facts"><li>{t('lib.gradeN', { n: quiz.grade })}</li><li className={`diff ${quiz.difficulty}`}>{t(`diff.${quiz.difficulty}`)}</li><li>{t('lib.questions', { n: quiz.questionCount })}</li></ul></div><button type="button" className="btn small ghost" onClick={() => param('quiz', null)}>{t('host.changeQuiz')}</button></div> : <QuizList lib={lib.data} f={f} set={setF} onPick={(z) => { param('quiz', String(z.id)); scrollTo({ top: 0 }); }} />}</section>
-    {quiz && <><section className="step"><h2>{t('host.step2')}</h2><div className="modes" role="radiogroup" aria-label={t('host.step2')}>{open.map((m) => <label key={m.id} className={`mode-card w-${m.id}`}><input type="radio" name="mode" checked={mode === m.id} onChange={() => { param('mode', m.id); setS(({ teams: _, ...x }) => x); }} /><ModeArt mode={m.id} /><span className="mode-info"><b>{t(`mode.${m.id}`)}</b><span className="sub">{t(`modeSub.${m.id}`)}</span><span>{t(`modeText.${m.id}`)}</span><span className="pill">{t(m.team ? 'host.team' : 'host.solo')}</span></span></label>)}</div></section>
-      <section className="step"><h2>{t('host.step3')}</h2><div className="settings"><Select label={t('set.rounds')} value={cfg.rounds} set={(rounds) => set({ rounds })} options={counts.map((n) => ({ v: n, label: String(n) }))} /><Select label={t('set.time')} value={cfg.timeFactor} set={(timeFactor) => set({ timeFactor })} options={[{ v: 1, label: t('set.time1') }, { v: 1.5, label: t('set.time15') }, { v: 2, label: t('set.time2') }]} />
-        <div className="toggles"><Toggle label={t('set.teams')} on={cfg.teams} set={(teams) => set({ teams })} /><Toggle label={t('set.shuffle')} on={cfg.shuffle} set={(shuffle) => set({ shuffle })} /><Toggle label={t('set.speed')} on={cfg.speedBonus} set={(speedBonus) => set({ speedBonus })} /><Toggle label={t('set.auto')} on={cfg.autoAdvance} set={(autoAdvance) => set({ autoAdvance })} /><Toggle label={t('set.chat')} on={cfg.chat} set={(chat) => set({ chat })} /><Toggle label={t('set.late')} on={cfg.lateJoin} set={(lateJoin) => set({ lateJoin })} /></div></div></section>
+    <section className="step"><h2>{t('host.step1')}</h2>
+      {picked ? <div className={`picked g${quiz?.grade ?? topic!.grade}`}><b className="quiz-grade">{quiz?.grade ?? topic!.grade}</b><div><h3>{quiz ? l(quiz.title) : l(topic!.name)}</h3><p>{quiz ? l(quiz.description) : focus !== null && topic!.parts[focus] ? l(topic!.parts[focus].name) : l(topic!.desc)}</p>
+        {!own && topic!.parts.length > 0 && <div className="chips" role="group" aria-label={t('host.focus')}><button type="button" aria-pressed={focus === null} onClick={() => param({ focus: null })}>{t('host.focusAll')}</button>{topic!.parts.map((p) => <button key={p.id} type="button" aria-pressed={focus === p.id} onClick={() => param({ focus: String(p.id) })}>{l(p.name)}</button>)}</div>}</div>
+        <button type="button" className="btn small ghost" onClick={() => param({ topic: null, quiz: null, focus: null, own: null })}>{t('host.changeQuiz')}</button></div>
+        : <><div className="grades" role="group" aria-label={t('lib.grade')}>{grades.map((g) => <button key={g} type="button" aria-pressed={!own && grade === g} onClick={() => param({ grade: String(g), own: null })}>{t('lib.gradeN', { n: g })}</button>)}<button type="button" aria-pressed={own} onClick={() => param({ own: '1' })}>{t('host.ownQuizzes')}</button></div>
+          {own ? (lib.data ? <QuizList lib={lib.data} f={f} set={setF} onPick={(z) => { param({ quiz: String(z.id) }); scrollTo({ top: 0 }); }} /> : <Load error={lib.error} retry={lib.reload} />)
+            : <ul className="topics">{topics.data.filter((x) => x.grade === grade).map((x) => <li key={x.id}><button type="button" className={`topic g${x.grade}`} onClick={() => { param({ topic: x.id, focus: null }); scrollTo({ top: 0 }); }}><b>{l(x.name)}</b><span>{l(x.desc)}</span><i>{t('host.endless')}</i></button></li>)}</ul>}</>}
+    </section>
+    {picked && <><section className="step"><h2>{t('host.step2')}</h2><div className="modes" role="radiogroup" aria-label={t('host.step2')}>{open.map((m) => <label key={m.id} className={`mode-card w-${m.id} ${m.id === 'sums' ? 'flagship' : ''}`}><input type="radio" name="mode" checked={mode === m.id} onChange={() => { param({ mode: m.id }); setS(({ teams: _, ...x }) => x); }} /><ModeArt mode={m.id} /><span className="mode-info"><b>{t(`mode.${m.id}`)}</b><span className="sub">{t(`modeSub.${m.id}`)}</span><span>{t(`modeText.${m.id}`)}</span><span className="pill">{m.id === 'sums' ? t('host.minPlayers', { n: MIN_PLAYERS }) : t(m.team ? 'host.team' : 'host.solo')}</span></span></label>)}</div></section>
+      <section className="step"><h2>{t('host.step3')}</h2>
+        {!own && <div className="chips big" role="radiogroup" aria-label={t('host.difficulty')}>{LEVELS.map((x) => <button key={x} type="button" role="radio" aria-checked={level === x} className={`lvl ${x}`} onClick={() => param({ level: x })}>{t(`level.${x}`)}</button>)}</div>}
+        {mode === 'sums' ? <div className="settings"><Select label={t('set.length')} value={sc.minutes} set={(minutes) => setSum({ minutes })} options={SUMS_CHOICES.minutes.map((n) => ({ v: n, label: minutes(n) }))} />
+          <Select label={t('set.physicists')} value={sc.physicists} set={(physicists) => setSum({ physicists })} options={SUMS_CHOICES.physicists.map((n) => ({ v: n, label: n ? String(n) : t('set.autoCount') }))} />
+          <Select label={t('set.tasks')} value={sc.tasks} set={(tasks) => setSum({ tasks })} options={SUMS_CHOICES.tasks.map((n) => ({ v: n, label: String(n) }))} />
+          <Select label={t('set.killCd')} value={sc.killCooldown} set={(killCooldown) => setSum({ killCooldown })} options={SUMS_CHOICES.killCooldown.map((n) => ({ v: n, label: t('set.seconds', { n }) }))} />
+          <Select label={t('set.meeting')} value={sc.meetingSeconds} set={(meetingSeconds) => setSum({ meetingSeconds })} options={SUMS_CHOICES.meetingSeconds.map((n) => ({ v: n, label: t('set.seconds', { n }) }))} />
+          <div className="toggles"><Toggle label={t('set.confirm')} hint={t('set.confirmHint')} on={sc.confirmEjects} set={(confirmEjects) => setSum({ confirmEjects })} /><Toggle label={t('set.late')} on={cfg.lateJoin} set={(lateJoin) => set({ lateJoin })} /></div></div>
+          : <div className="settings"><Select label={t('set.rounds')} value={cfg.rounds} set={(rounds) => set({ rounds })} options={rounds.map((n) => ({ v: n, label: String(n) }))} /><Select label={t('set.time')} value={cfg.timeFactor} set={(timeFactor) => set({ timeFactor })} options={[{ v: 1, label: t('set.time1') }, { v: 1.5, label: t('set.time15') }, { v: 2, label: t('set.time2') }]} />
+            <div className="toggles"><Toggle label={t('set.teams')} on={cfg.teams} set={(teams) => set({ teams })} />{own && <Toggle label={t('set.shuffle')} on={cfg.shuffle} set={(shuffle) => set({ shuffle })} />}<Toggle label={t('set.speed')} on={cfg.speedBonus} set={(speedBonus) => set({ speedBonus })} /><Toggle label={t('set.auto')} on={cfg.autoAdvance} set={(autoAdvance) => set({ autoAdvance })} /><Toggle label={t('set.chat')} on={cfg.chat} set={(chat) => set({ chat })} /><Toggle label={t('set.late')} on={cfg.lateJoin} set={(lateJoin) => set({ lateJoin })} /></div></div>}
+      </section>
       <div className="sticky-go"><ErrorNote code={error} /><button type="button" className="btn primary big" disabled={busy} onClick={create}>{busy ? t('host.creating') : t('host.create')}</button></div></>}
   </Page>;
 }

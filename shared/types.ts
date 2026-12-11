@@ -4,11 +4,13 @@ export type L = Record<Lang, string>;
 export type Difficulty = 'easy' | 'medium' | 'hard';
 /** matching / ordering are reserved: the database accepts them, the first release does not play them. */
 export type QuestionType = 'choice' | 'truefalse' | 'number';
-export type ModeId = 'homiquiz' | 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild';
-export type Phase = 'lobby' | 'tutorial' | 'countdown' | 'question' | 'reveal' | 'results';
+export type ModeId = 'sums' | 'homiquiz' | 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild';
+/** mission: the free-roaming Among Sums game; it has its own state, sent many times a second. */
+export type Phase = 'lobby' | 'tutorial' | 'countdown' | 'question' | 'reveal' | 'mission' | 'results';
 
 export interface Avatar {
   char: string; color: number; hair: string; hat: string; glasses: string; outfit: string; item: string; scene: string;
+  ride: string; pet: string; trail: string;
 }
 
 export interface QuestionData {
@@ -21,6 +23,9 @@ export interface Question {
   explanation: L; difficulty: Difficulty; grade: number; topicId: number; timeLimit: number;
 }
 export interface Topic { id: number; subjectId: number; grade: number; name: L; sort: number; quizCount?: number }
+/** Endless practice: one topic, problems generated fresh for every game. */
+export interface PracticeTopic { id: string; grade: number; name: L; desc: L; parts: { id: number; name: L }[] }
+export type PracticeDifficulty = Difficulty | 'rising';
 export interface Subject { id: number; slug: string; name: L }
 export interface Quiz {
   id: number; subjectId: number; topicId: number; grade: number; title: L; description: L; difficulty: Difficulty | 'mixed';
@@ -32,7 +37,10 @@ export interface RoomSettings {
   autoAdvance: boolean; chat: boolean; lateJoin: boolean; locked: boolean;
   /** every mode can be played alone or in two teams */
   teams: boolean;
+  /** Among Sums only */
+  sums?: SumsSettings;
 }
+export interface SumsSettings { minutes: number; physicists: number; tasks: number; killCooldown: number; meetingSeconds: number; confirmEjects: boolean }
 
 export type Answer = number | boolean;
 
@@ -60,7 +68,7 @@ export interface TeamView { score: number; avgAccuracy: number | null; size: num
 
 export interface Snapshot {
   pin: string; phase: Phase; paused: boolean; hostAway: boolean; remainingMs: number | null; durationMs: number | null;
-  round: number; rounds: number; mode: ModeId; quiz: { title: L; grade: number }; settings: RoomSettings;
+  round: number; rounds: number; mode: ModeId; quiz: { title: L; grade: number; difficulty?: PracticeDifficulty }; settings: RoomSettings;
   playerCount: number; players: PublicPlayer[]; question: PublicQuestion | null; reveal: Reveal | null;
   answeredCount: number; teams: TeamView[] | null; events: GameEvent[];
 }

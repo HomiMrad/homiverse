@@ -2,6 +2,7 @@ import type { ModeId, RoomSettings } from './types.ts';
 
 /** `team` is only how a mode starts; the host can switch every mode between solo and two teams. */
 export const MODES: { id: ModeId; team: boolean }[] = [
+  { id: 'sums', team: false },
   { id: 'homiquiz', team: false },
   { id: 'starforge', team: true },
   { id: 'dino', team: true },

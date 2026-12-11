@@ -55,7 +55,7 @@ const ICON: Record<string, ReactNode> = {
 export const Icon = ({ id, size = 24 }: { id: string; size?: number }) => <svg viewBox="0 0 40 40" width={size} height={size} className="icon" aria-hidden>{ICON[id]}</svg>;
 export const ALL_ICONS = Object.keys(ICON);
 /** the unit each mode counts in */
-export const UNIT_ICON = { homiquiz: 'star', starforge: 'rocket', dino: 'egg', cyber: 'coin', treasure: 'chest', wild: 'paw' } as const;
+export const UNIT_ICON = { sums: 'star', homiquiz: 'star', starforge: 'rocket', dino: 'egg', cyber: 'coin', treasure: 'chest', wild: 'paw' } as const;
 const SH = ['M20 4a16 16 0 100 32 16 16 0 000-32z', 'M6 6h28v28H6z', 'M20 4l17 31H3z', 'M20 2l5.500 12 12.500 1-9.500 8.500L31 37l-11-7-11 7 2.500-13.500L2 15l12.500-1z', 'M14 3h12v11h11v12H26v11H14V26H3V14h11z', 'M27 4a17 17 0 100 32A13 13 0 0127 4z'];
 const SC = ['#FF7A6B', '#5CF2D6', '#FFC629', '#B79CFF', '#7CC4FF', '#FF9FD0'];
 export const Shape = ({ n, size = 34 }: { n: number; size?: number }) => <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden><path d={SH[n]} fill={SC[n]} /></svg>;

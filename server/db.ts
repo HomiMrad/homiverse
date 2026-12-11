@@ -51,6 +51,9 @@ const MIGRATIONS: string[][] = [[
 ], [
   // 1.1: HomiQuiz joins the five worlds. Game moves are gone, so action_seconds is no longer read.
   `INSERT INTO modes (id) VALUES ('homiquiz') ON CONFLICT (id) DO NOTHING`,
+], [
+  // 1.2: Among Sums, the free-roaming mission
+  `INSERT INTO modes (id) VALUES ('sums') ON CONFLICT (id) DO NOTHING`,
 ]];
 
 export async function migrate(db: Db) {

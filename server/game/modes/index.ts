@@ -4,7 +4,8 @@ import { cyber } from './cyber.ts';
 import { dino } from './dino.ts';
 import { homiquiz } from './homiquiz.ts';
 import { starforge } from './starforge.ts';
+import { sums } from './sums.ts';
 import { treasure } from './treasure.ts';
 import { wild } from './wild.ts';
 
-export const MODE_IMPL: Record<ModeId, Mode> = { homiquiz, starforge, dino, cyber, treasure, wild };
+export const MODE_IMPL: Record<ModeId, Mode> = { sums, homiquiz, starforge, dino, cyber, treasure, wild };

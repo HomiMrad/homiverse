@@ -1,6 +1,6 @@
 {
   "name": "homiverse",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,7 +14,8 @@
     "admin-code": "tsx server/hash-code.ts",
     "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
     "test:browser": "tsx tests/browser.ts",
-    "test:load": "tsx tests/load.ts"
+    "test:load": "tsx tests/load.ts",
+    "test:load-sums": "tsx tests/load-sums.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
