@@ -10,7 +10,7 @@ const Q = (i: number, difficulty: Difficulty = 'medium'): Question => ({ id: i, 
 type Plan = Record<string, 'right' | 'wrong' | 'none' | number>;
 /** A room with players, already in question 1. `play` answers one question: a number is a right answer after that many ms. */
 function game(mode: ModeId, nicks: string[], o: { teams?: boolean; rounds?: number; speedBonus?: boolean; difficulty?: Difficulty } = {}) {
-  const deps = { toHost() {}, toPlayer() {}, kick() {}, onFinish() {}, timeScale: 1 };
+  const deps = { toHost() {}, toPlayer() {}, toMany() {}, kick() {}, onFinish() {}, timeScale: 1 };
   const room = new Room({ pin: '1', mode, settings: { ...DEFAULT_SETTINGS, teams: !!o.teams, autoAdvance: false, speedBonus: o.speedBonus ?? true }, quiz: { id: 1, title: { cs: '', en: '' }, grade: 6 }, questions: Array.from({ length: o.rounds ?? 12 }, (_, i) => Q(i, o.difficulty)) }, deps);
   for (const n of nicks) room.join(n, {}, `s-${n}`, 'ip');
   const R = room as any;

@@ -1,11 +1,12 @@
+import type { FightSettings } from './fight.ts';
 export type Lang = 'cs' | 'en';
 /** A text that exists in every supported language. */
 export type L = Record<Lang, string>;
 export type Difficulty = 'easy' | 'medium' | 'hard';
 /** matching / ordering are reserved: the database accepts them, the first release does not play them. */
 export type QuestionType = 'choice' | 'truefalse' | 'number';
-export type ModeId = 'sums' | 'homiquiz' | 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild';
-/** mission: the free-roaming Among Sums game; it has its own state, sent many times a second. */
+export type ModeId = 'sums' | 'fight' | 'homiquiz' | 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild';
+/** mission: Among Sums and Homi Fight run on their own engines, with their own state sent many times a second. */
 export type Phase = 'lobby' | 'tutorial' | 'countdown' | 'question' | 'reveal' | 'mission' | 'results';
 
 export interface Avatar {
@@ -39,6 +40,8 @@ export interface RoomSettings {
   teams: boolean;
   /** Among Sums only */
   sums?: SumsSettings;
+  /** Homi Fight only */
+  fight?: FightSettings;
 }
 export interface SumsSettings { minutes: number; physicists: number; tasks: number; killCooldown: number; meetingSeconds: number; confirmEjects: boolean; ship: 'auto' | 'small' | 'medium' | 'large' }
 

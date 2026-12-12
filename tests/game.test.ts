@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { MODES as ALL_MODES } from '../shared/modes.ts';
-// Among Sums has no questions in rounds; it has its own tests in sums.test.ts
-const MODES = ALL_MODES.filter((m) => m.id !== 'sums');
+// Among Sums and Homi Fight have no questions in rounds; they have their own tests in sums.test.ts and fight.test.ts
+const MODES = ALL_MODES.filter((m) => m.id !== 'sums' && m.id !== 'fight');
 import type { HostSnapshot, ModeId } from '../shared/types.ts';
 import { Client, host, player, right, startServer, until, wait, wrong, type Srv } from './helpers.ts';
 
@@ -159,7 +159,7 @@ test('skipping the tutorial only marks the player ready, the teacher starts', as
   await a.call('player:ready'); await b.call('player:ready'); await until(() => h.state.players.every((p) => p.ready)); await wait(500); assert.equal(h.state.phase, 'tutorial'); await h.call('host:next'); await until(() => a.state.phase === 'countdown'); for (const c of [h, a, b]) c.close();
 });
 test('finished games are stored as anonymous totals', async () => {
-  const { h, ps } = await playGame('treasure', 3, 2); await wait(300); const g = (await srv.db.query(`SELECT * FROM games ORDER BY id DESC LIMIT 1`)).rows[0];
+  const { h, ps } = await playGame('treasure', 3, 2); await wait(300); const g = (await srv.db.query(`SELECT * FROM games WHERE mode = 'treasure' ORDER BY id DESC LIMIT 1`)).rows[0];
   assert.equal(g.players, 3); assert.equal(g.right_count + g.wrong_count, 6); assert.doesNotMatch(JSON.stringify(g), /Hráč/); for (const c of [h, ...ps]) c.close();
 });
 test('room PINs are unique', async () => {

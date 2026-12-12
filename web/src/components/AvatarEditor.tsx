@@ -22,7 +22,8 @@ export function Coins({ s }: { s: PlayerSnapshot }) {
     if (done.current) return; done.current = true;
     const id = `${s.pin}:${s.me.id}`;
     if (wallet.games.includes(id)) return;
-    const won = s.mode === 'sums' && (s.me.data as { winner?: string; role?: string } | null)?.winner === (s.me.data as { role?: string } | null)?.role;
+    const won = (s.mode === 'sums' && (s.me.data as { winner?: string; role?: string } | null)?.winner === (s.me.data as { role?: string } | null)?.role)
+      || (s.mode === 'fight' && (s.me.data as { winner?: string } | null)?.winner === 'class');
     const n = Math.min(100, 10 + Math.min(60, s.me.correct * 3) + (s.players.length > 2 && s.me.rank <= 3 ? 20 : 0) + (won ? 20 : 0));
     save({ ...wallet, coins: wallet.coins + n, games: [...wallet.games.slice(-40), id] });
     setGot(n); play('achieve');

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MODES } from '../../../shared/modes.ts';
+import { ENGINE_MODES, MODES } from '../../../shared/modes.ts';
 import type { Avatar as A } from '../../../shared/types.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { Page } from '../components/ui.tsx';
@@ -36,7 +36,7 @@ export function Home() {
   return <Page className="home">
     <section className="hero"><h1>{t('app.tagline')}</h1><div className="hero-side"><p>{t('home.lead')}</p><PinForm /><div className="row"><Link className="btn dark" to="/host">{t('home.hostBtn')}</Link><Link className="btn ghost" to="/quizzes">{t('home.exploreBtn')}</Link></div><small>{t('home.noAccount')}</small></div></section>
     <NumberPlanet />
-    <section className="band worlds"><h2>{t('home.modesTitle')}</h2><div className="worlds-list">{MODES.map((m) => <Link key={m.id} to={`/host?mode=${m.id}`} className={`world w-${m.id}`}><ModeArt mode={m.id} /><div><h3>{t(`mode.${m.id}`)}</h3><p className="sub">{t(`modeSub.${m.id}`)}</p><p>{t(`modeText.${m.id}`)}</p><span className="pill">{m.id === 'sums' ? t('host.minPlayers', { n: 3 }) : t(m.team ? 'host.team' : 'host.solo')}</span></div></Link>)}</div></section>
+    <section className="band worlds"><h2>{t('home.modesTitle')}</h2><div className="worlds-list">{MODES.map((m) => <Link key={m.id} to={`/host?mode=${m.id}`} className={`world w-${m.id}`}><ModeArt mode={m.id} /><div><h3>{t(`mode.${m.id}`)}</h3><p className="sub">{t(`modeSub.${m.id}`)}</p><p>{t(`modeText.${m.id}`)}</p><span className="pill">{ENGINE_MODES.includes(m.id) ? t('host.minPlayers', { n: 3 }) : t(m.team ? 'host.team' : 'host.solo')}</span></div></Link>)}</div></section>
     <section className="band how"><h2>{t('home.howTitle')}</h2><ol>{(['home.how1', 'home.how2', 'home.how3'] as const).map((k) => <li key={k}>{t(k)}</li>)}</ol></section>
     <section className="band maths"><div><h2>{t('home.mathTitle')}</h2><p>{t('home.mathText')}</p><Link className="btn dark" to="/quizzes?grade=6">{t('home.mathBtn')}</Link></div><p className="maths-art" aria-hidden><span>−7</span><span>−3</span><span>0</span><span>+4</span></p></section>
   </Page>;

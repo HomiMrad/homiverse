@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { DEFAULT_SETTINGS, defaultTeams, MODES } from '../shared/modes.ts';
 import { SUMS_CHOICES, SUMS_DEFAULTS } from '../shared/sums.ts';
+import { FIGHT_CHOICES, FIGHT_DEFAULTS } from '../shared/fight.ts';
 import type { Ack, Difficulty, ModeId, PracticeDifficulty, Question, RoomSettings } from '../shared/types.ts';
 import { getQuestions, getQuiz } from './content.ts';
 import type { Db } from './db.ts';
@@ -19,8 +20,9 @@ function settings(x: any, questions: number, mode: ModeId): RoomSettings {
   return {
     rounds: Number.isInteger(x?.rounds) ? Math.min(questions, Math.max(1, x.rounds)) : Math.min(questions, D.rounds),
     shuffle: b(x?.shuffle, D.shuffle), speedBonus: b(x?.speedBonus, D.speedBonus), timeFactor: pick(x?.timeFactor, [1, 1.5, 2], D.timeFactor),
-    teams: mode === 'sums' ? false : b(x?.teams, defaultTeams(mode)), autoAdvance: b(x?.autoAdvance, D.autoAdvance), chat: b(x?.chat, D.chat), lateJoin: b(x?.lateJoin, D.lateJoin), locked: false,
+    teams: mode === 'sums' || mode === 'fight' ? false : b(x?.teams, defaultTeams(mode)), autoAdvance: b(x?.autoAdvance, D.autoAdvance), chat: b(x?.chat, D.chat), lateJoin: b(x?.lateJoin, D.lateJoin), locked: false,
     ...(mode === 'sums' ? { sums: sumsSettings(x?.sums) } : {}),
+    ...(mode === 'fight' ? { fight: { boss: FIGHT_CHOICES.boss.includes(x?.fight?.boss) ? x.fight.boss : FIGHT_DEFAULTS.boss } } : {}),
   };
 }
 function sumsSettings(x: any) {
@@ -74,10 +76,10 @@ export class Rooms {
       const topic = practiceTopic(x.practice.topic), difficulty = x.practice.difficulty as PracticeDifficulty;
       if (!topic || !DIFFICULTIES.includes(difficulty)) return { ok: false, error: 'no_quiz' };
       const focus = Number.isInteger(x.practice.focus) ? x.practice.focus : null;
-      const stream = new Stream(topic, { focus, difficulty, noTrueFalse: modeId === 'sums' });
+      const stream = new Stream(topic, { focus, difficulty, noTrueFalse: modeId === 'sums' || modeId === 'fight' });
       s = settings(x.settings, 40, modeId);
       quiz = { id: 0, title: focus !== null && topic.defs[focus] ? topic.defs[focus].name : topic.name, grade: topic.grade, difficulty };
-      questions = modeId === 'sums' ? [] : stream.batch(s.rounds);
+      questions = modeId === 'sums' || modeId === 'fight' ? [] : stream.batch(s.rounds);
       source = { next: (l) => stream.next(l), level: (step) => (difficulty === 'rising' ? (['easy', 'medium', 'hard'] as Difficulty[])[Math.min(2, step)] : difficulty) };
     } else {
       if (!Number.isInteger(x?.quizId)) return { ok: false, error: 'bad_request' };
@@ -86,15 +88,15 @@ export class Rooms {
       const all = (await getQuestions(this.db, z.id)).filter((q) => ['choice', 'truefalse', 'number'].includes(q.type));
       s = settings(x.settings, all.length, modeId);
       quiz = { id: z.id, title: z.title, grade: z.grade };
-      questions = modeId === 'sums' ? [] : chooseQuestions(all, s);
-      // a quiz has an end: Among Sums cycles through it in a new order each time
+      questions = modeId === 'sums' || modeId === 'fight' ? [] : chooseQuestions(all, s);
+      // a quiz has an end: Among Sums and Homi Fight cycle through it in a new order each time
       let bag: Question[] = [];
       source = { next: () => { if (!bag.length) bag = [...all].sort(() => randomInt(3) - 1); return bag.pop()!; }, level: () => 'medium' };
     }
     const pin = this.newPin();
     const deps: RoomDeps = {
       timeScale: this.timeScale,
-      toHost: (id, e, d) => this.io.to(id).emit(e, d), toPlayer: (id, e, d) => this.io.to(id).emit(e, d),
+      toHost: (id, e, d) => this.io.to(id).emit(e, d), toPlayer: (id, e, d) => this.io.to(id).emit(e, d), toMany: (ids, e, d) => this.io.to(ids).emit(e, d),
       kick: (id, reason) => { const k = this.io.sockets.sockets.get(id); if (k) { k.emit('kicked', reason); k.data.room = null; k.data.role = null; } },
       onFinish: (room) => { this.record(room).catch((e) => log('error', 'saving statistics failed', { error: String(e) })); },
     };
@@ -103,8 +105,8 @@ export class Rooms {
     return { ok: true, pin, hostToken: room.hostToken };
   }
   private async record(r: Room) {
-    if (r.sums) {
-      const a = r.sums.answers;
+    if (r.sums || r.fight) {
+      const a = (r.sums ?? r.fight)!.answers;
       if (!a.right && !a.wrong) return;
       await this.db.query(`INSERT INTO games (quiz_id, mode, players, rounds, right_count, wrong_count, seconds) VALUES ((SELECT id FROM quizzes WHERE id=$1),$2,$3,$4,$5,$6,$7)`,
         [r.quiz.id, r.mode, r.players.length, a.right + a.wrong, a.right, a.wrong, Math.round((Date.now() - r.startedAt) / 1000)]);
@@ -123,7 +125,7 @@ export class Rooms {
     // token bucket per connection: 40 messages at once, then 12 per second
     let moves = 30, movesAt = Date.now();
     s.use((packet, next) => {
-      if (packet[0] === 's:move') {
+      if (packet[0] === 's:move' || packet[0] === 'f:move') {
         const now = Date.now(); moves = Math.min(30, moves + ((now - movesAt) / 1000) * 25); movesAt = now;
         if (moves < 1) return; moves--; return next();
       }
@@ -202,6 +204,9 @@ export class Rooms {
     sums('s:say', (g, p, x) => g.say(p, x));
     sums('s:vent', (g, p, x) => g.vent(p, x?.action));
     sums('s:sab', (g, p, x) => g.sabotage(p, x?.kind));
+    // Homi Fight: phones move themselves and answer the shield and comeback questions
+    s.on('f:move', (x: any) => { const v = this.player(s); if (v?.r.fight && v.r.phase === 'mission') v.r.fight.move(v.p, x?.x, x?.y, x?.vx, x?.vy); });
+    player('f:answer', (r, p, x) => (r.fight && r.phase === 'mission' ? r.fight.answer(p, x?.key, x?.answer) : { ok: false, error: 'not_now' }));
     player('player:leave', (r, p) => { r.quit(p); s.data.room = null; s.data.role = null; return { ok: true }; });
     s.on('disconnect', () => { const r = this.room(s); if (r) r.leaveSocket(s.id); });
   }

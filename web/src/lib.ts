@@ -22,6 +22,7 @@ const subs = new Set<() => void>();
 const applyPrefs = () => document.documentElement.classList.toggle('calm', prefs.calm || matchMedia('(prefers-reduced-motion: reduce)').matches);
 applyPrefs();
 export const setPrefs = (p: Partial<Prefs>) => { prefs = { ...prefs, ...p }; store.set('homi.prefs', prefs); applyPrefs(); subs.forEach((f) => f()); };
+export const soundOn = () => prefs.sound;
 export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => prefs);
 
 // ───────────── sounds, all synthesized ─────────────
@@ -29,6 +30,7 @@ let ac: AudioContext | null = null;
 type Note = [freq: number, at: number, len: number, type?: OscillatorType];
 const SOUNDS: Record<string, Note[]> = {
   click: [[520, 0, 0.05, 'triangle']], correct: [[523, 0, 0.1], [659, 0.09, 0.1], [784, 0.18, 0.22]], wrong: [[233, 0, 0.14, 'triangle'], [185, 0.13, 0.24, 'triangle']], tick: [[880, 0, 0.05, 'square']], join: [[440, 0, 0.07], [660, 0.07, 0.12]],
+  laser: [[1400, 0, 0.18, 'sawtooth'], [700, 0.05, 0.25, 'sawtooth']], zap: [[90, 0, 0.12, 'square'], [60, 0.1, 0.25, 'square']], hurt: [[300, 0, 0.08, 'square'], [150, 0.08, 0.2, 'square']], jump: [[380, 0, 0.06, 'triangle'], [620, 0.05, 0.08, 'triangle']], slam: [[70, 0, 0.5, 'sawtooth'], [45, 0.1, 0.6, 'sine']], pew: [[1200, 0, 0.04, 'square']], pickup: [[880, 0, 0.06], [1320, 0.06, 0.12]], portal: [[220, 0, 1.2, 'sine'], [330, 0.2, 1.2, 'sine'], [440, 0.4, 1.4, 'sine'], [660, 0.7, 1.6, 'sine']],
   start: [[392, 0, 0.12], [523, 0.12, 0.12], [659, 0.24, 0.12], [784, 0.36, 0.3]], end: [[784, 0, 0.14], [659, 0.14, 0.14], [784, 0.28, 0.14], [1047, 0.42, 0.45]], achieve: [[659, 0, 0.08, 'square'], [988, 0.08, 0.08, 'square'], [1319, 0.16, 0.2, 'square']],
   alarm: [[880, 0, 0.18, 'sawtooth'], [660, 0.2, 0.18, 'sawtooth'], [880, 0.4, 0.18, 'sawtooth'], [660, 0.6, 0.18, 'sawtooth']], meeting: [[523, 0, 0.12, 'square'], [523, 0.16, 0.12, 'square'], [784, 0.32, 0.35, 'square']],
   knock: [[180, 0, 0.12, 'triangle'], [120, 0.1, 0.3, 'triangle']], eject: [[600, 0, 0.6, 'sine'], [300, 0.5, 0.9, 'sine']], vent: [[220, 0, 0.08, 'square'], [160, 0.08, 0.12, 'square']],

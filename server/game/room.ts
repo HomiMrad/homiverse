@@ -6,6 +6,8 @@ import type { Ack, Answer, ChatMessage, Difficulty, PracticeDifficulty, GameEven
 import { checkNick, nickKey } from '../moderation.ts';
 import { MODE_IMPL } from './modes/index.ts';
 import { Sums } from './sums.ts';
+import { Fight } from './fight.ts';
+import { FIGHT_DEFAULTS } from '../../shared/fight.ts';
 import type { G, GP, Mode, Res, Team } from './types.ts';
 
 const ZERO = { easy: { correct: 0, wrong: 0 }, medium: { correct: 0, wrong: 0 }, hard: { correct: 0, wrong: 0 } };
@@ -15,6 +17,8 @@ export const COUNTDOWN_MS = 4000, REVEAL_MS = REVEAL_WRONG_MS;
 export interface RoomDeps {
   toHost(socketId: string, event: string, data: unknown): void;
   toPlayer(socketId: string, event: string, data: unknown): void;
+  /** one message to many sockets, encoded once */
+  toMany(socketIds: string[], event: string, data: unknown): void;
   kick(socketId: string, reason: string): void;
   onFinish(room: Room): void;
   /** Tests run faster than real time. Always 1 in production. */
@@ -42,7 +46,7 @@ export class Room implements G {
   private endsAt = 0; private duration = 0; private left = 0; private phaseAt = 0; private pausedMs = 0; private pausedAt = 0;
   private hostDirty: NodeJS.Timeout | null = null; private allDirty: NodeJS.Timeout | null = null;
   private finished = false; closed = false;
-  sums: Sums | null = null; private source: RoomInit['source'];
+  sums: Sums | null = null; fight: Fight | null = null; private source: RoomInit['source'];
 
   constructor(init: RoomInit, private deps: RoomDeps) {
     this.pin = init.pin; this.mode = init.mode; this.settings = init.settings; this.quiz = init.quiz; this.questions = init.questions; this.source = init.source;
@@ -115,7 +119,7 @@ export class Room implements G {
     if (!p) return { ok: false, error: 'no_player' };
     this.players = this.players.filter((x) => x !== p);
     if (ban) this.bannedTokens.add(p.token);
-    this.sums?.remove(p);
+    this.sums?.remove(p); this.fight?.remove(p);
     if (p.socketId) this.deps.kick(p.socketId, ban ? 'banned' : 'removed');
     this.broadcast(); this.checkAllDone();
     return { ok: true };
@@ -147,7 +151,7 @@ export class Room implements G {
       case 'lobby': {
         const on = this.players.filter((p) => p.connected);
         if (!on.length) return { ok: false, error: 'no_players' };
-        if (this.mode === 'sums' && on.length < MIN_PLAYERS) return { ok: false, error: 'need_three' };
+        if ((this.mode === 'sums' || this.mode === 'fight') && on.length < MIN_PLAYERS) return { ok: false, error: 'need_three' };
         if (this.teamPlay && on.length > 1 && (!on.some((p) => p.team === 0) || !on.some((p) => p.team === 1))) return { ok: false, error: 'empty_team' };
         this.enter('tutorial'); return { ok: true };
       }
@@ -176,7 +180,7 @@ export class Room implements G {
     this.paused = false;
     // ending in the middle of a question: the open question does not count for anybody
     if (this.phase === 'question') this.round--;
-    this.sums?.end();
+    this.sums?.end(); this.fight?.end();
     this.finish();
     return { ok: true };
   }
@@ -196,6 +200,7 @@ export class Room implements G {
   private onTimer() {
     this.timer = null;
     if (this.phase === 'countdown' && this.sums) { this.enter('mission'); this.sums.start(); }
+    else if (this.phase === 'countdown' && this.fight) { this.enter('mission'); this.fight.start(); }
     else if (this.phase === 'countdown') this.startQuestion();
     else if (this.phase === 'question') this.endQuestion();
     else if (this.phase === 'reveal') this.next();
@@ -205,9 +210,10 @@ export class Room implements G {
     this.store = {};
     this.impl.start(this);
     if (this.mode === 'sums') this.sums = this.newSums();
+    if (this.mode === 'fight') this.fight = this.newFight();
     for (const p of this.players) this.impl.join(this, p);
     this.startedAt = Date.now();
-    this.enter('countdown', this.sums ? ROLE_MS : COUNTDOWN_MS);
+    this.enter('countdown', this.sums || this.fight ? ROLE_MS : COUNTDOWN_MS);
   }
   private startQuestion() {
     this.round++;
@@ -219,6 +225,16 @@ export class Room implements G {
     return new Sums(this.players, {
       settings: this.settings.sums ?? SUMS_DEFAULTS, difficulty: (step) => src.level(step), next: (l) => src.next(l), rand: () => this.rand(),
       toPlayer: (id, e, d) => this.deps.toPlayer(id, e, d), toHost: (e, d) => { if (this.hostSocket) this.deps.toHost(this.hostSocket, e, d); },
+      refresh: (p) => { if (p) { this.sendPlayer(p); this.hostSoon(); } else this.broadcast(); },
+      over: () => this.finish(), paused: () => this.paused, log: (k, x) => { this.log(k, x); },
+    });
+  }
+  private newFight() {
+    const src = this.source!;
+    return new Fight(this.players, {
+      settings: this.settings.fight ?? FIGHT_DEFAULTS, seed: randomInt(1, 2 ** 31), difficulty: (step) => src.level(step), next: (l) => src.next(l), rand: () => this.rand(),
+      toPlayer: (id, e, d) => this.deps.toPlayer(id, e, d),
+      broadcast: (e, d) => { const ids = this.players.map((p) => p.socketId).filter((x): x is string => !!x); if (this.hostSocket) ids.push(this.hostSocket); if (ids.length) this.deps.toMany(ids, e, d); },
       refresh: (p) => { if (p) { this.sendPlayer(p); this.hostSoon(); } else this.broadcast(); },
       over: () => this.finish(), paused: () => this.paused, log: (k, x) => { this.log(k, x); },
     });
@@ -304,7 +320,7 @@ export class Room implements G {
   }
 
   // ───────────── snapshots ─────────────
-  score(p: GP) { return this.startedAt && !(this.sums && this.phase !== 'results') ? Math.round(this.impl.score(this, p)) : 0; }
+  score(p: GP) { return this.startedAt && !((this.sums || this.fight) && this.phase !== 'results') ? Math.round(this.impl.score(this, p)) : 0; }
   teamScore(t: 0 | 1) { return this.startedAt && this.players.some((p) => p.team === t) ? Math.round(this.impl.teamScore(this, t)) : 0; }
   ranking() {
     const tie = (p: GP) => (this.startedAt ? this.impl.tie?.(this, p) ?? 0 : 0);
@@ -337,8 +353,8 @@ export class Room implements G {
   playerSnapshot(p: GP, rank = this.ranking(), base = this.base(rank)): PlayerSnapshot {
     const i = rank.findIndex((r) => r.p === p);
     // phones get the whole list only where they show it
-    // Among Sums draws everybody on the ship, so phones need the whole list
-    const players = ['lobby', 'tutorial', 'results', 'mission', 'countdown'].includes(this.phase) && (this.phase !== 'countdown' || this.sums) ? base.players : base.players.slice(0, 5);
+    // Among Sums and Homi Fight draw everybody, so phones need the whole list
+    const players = ['lobby', 'tutorial', 'results', 'mission', 'countdown'].includes(this.phase) && (this.phase !== 'countdown' || this.sums || this.fight) ? base.players : base.players.slice(0, 5);
     return {
       ...base, players,
       me: {
@@ -381,7 +397,7 @@ export class Room implements G {
   close(reason: string) {
     if (this.closed) return;
     this.closed = true;
-    this.sums?.stop();
+    this.sums?.stop(); this.fight?.stop();
     for (const t of [this.timer, this.hostDirty, this.allDirty]) if (t) clearTimeout(t);
     for (const s of [this.hostSocket, ...this.players.map((p) => p.socketId)]) if (s) this.deps.kick(s, reason);
   }

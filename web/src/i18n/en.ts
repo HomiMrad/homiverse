@@ -1,4 +1,5 @@
 import { sumsEn } from './sums.ts';
+import { fightEn } from './fight.ts';
 import type { Key } from './cs.ts';
 /** TypeScript refuses to build if a key is missing here. */
 export const en: Record<Key, string> = {
@@ -9,7 +10,7 @@ export const en: Record<Key, string> = {
   'home.pin': 'Game PIN', 'home.joinBtn': 'Join a game', 'home.hostBtn': 'Host a game', 'home.exploreBtn': 'Explore quizzes', 'home.noAccount': 'No sign-up. Anyone with a computer can host.',
   'home.demoQ': 'Try it now: where does the fox land?', 'home.demoRight': 'Right on the spot!', 'home.demoWrong': 'Not there. Try once more.', 'home.demoNext': 'Next one',
   'home.howTitle': 'How it works', 'home.how1': 'Open HOMIverse on a computer and choose a quiz and a game mode.', 'home.how2': 'Players scan the QR code or type the PIN and create a character.', 'home.how3': 'Answer, plan and follow the live ranking on the big screen.',
-  'home.modesTitle': 'Seven games, one class', 'home.mathTitle': 'Maths for grades 1 to 9', 'home.mathText': 'Negative numbers for grade 6 have the most content: nine topics, three difficulty levels and revision quizzes.', 'home.mathBtn': 'Open negative numbers',
+  'home.modesTitle': 'Eight games, one class', 'home.mathTitle': 'Maths for grades 1 to 9', 'home.mathText': 'Negative numbers for grade 6 have the most content: nine topics, three difficulty levels and revision quizzes.', 'home.mathBtn': 'Open negative numbers',
   'play.title': 'How do you want to play?', 'play.joinTitle': 'I have a PIN', 'play.joinText': 'Join a game that somebody is hosting.', 'play.hostTitle': 'I want to host', 'play.hostText': 'Start a game on a computer or big screen and invite others.',
   'foot.privacy': 'Privacy', 'foot.terms': 'Terms of use', 'foot.admin': 'Administration',
   'diff.easy': 'Easy', 'diff.medium': 'Medium', 'diff.hard': 'Hard', 'diff.mixed': 'Mixed',
@@ -66,4 +67,5 @@ export const en: Record<Key, string> = {
   'adm.sGames': 'Games played', 'adm.sPlayers': 'Player entries', 'adm.sAcc': 'Accuracy', 'adm.sRooms': 'Open rooms', 'adm.sOnline': 'Players online', 'adm.sPublished': 'Published quizzes', 'adm.sQuestions': 'Questions in total', 'adm.sTop': 'Most played quizzes', 'adm.sHard': 'Hardest questions', 'adm.sModes': 'Game modes', 'adm.sEmpty': 'Nothing has been played yet.', 'adm.sGamesN': 'Games: {n}', 'adm.privacyNote': 'Only anonymous totals are stored. No nicknames and no individual answers.',
   '404.title': 'There is nothing here', '404.text': 'The page does not exist or has moved.',
   ...sumsEn,
+  ...fightEn,
 };

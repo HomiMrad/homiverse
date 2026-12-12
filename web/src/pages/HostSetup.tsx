@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { DEFAULT_SETTINGS, defaultTeams, MODES } from '../../../shared/modes.ts';
 import { MIN_PLAYERS, SUMS_CHOICES, SUMS_DEFAULTS } from '../../../shared/sums.ts';
+import { FIGHT_CHOICES, FIGHT_DEFAULTS, type FightSettings } from '../../../shared/fight.ts';
+import { ENGINE_MODES } from '../../../shared/modes.ts';
 import type { ModeId, PracticeDifficulty, PracticeTopic, RoomSettings, SumsSettings } from '../../../shared/types.ts';
 import { ErrorNote, Load, Page, Select, Toggle } from '../components/ui.tsx';
 import { useI18n } from '../i18n/index.tsx';
@@ -16,7 +18,7 @@ const ROUNDS = [5, 8, 10, 12, 15, 20, 25, 30];
 export function HostSetup() {
   const { t, l } = useI18n(), go = useNavigate(), [sp, setSp] = useSearchParams();
   const topics = useApi<PracticeTopic[]>('/practice'), modes = useApi<{ id: ModeId; enabled: boolean }[]>('/modes'), lib = useApi<Lib>('/library');
-  const [f, setF] = useState<Filter>({ subject: 0, grade: 0, topic: 0, diff: '', q: '' }), [s, setS] = useState<Partial<RoomSettings>>({}), [sums, setSums] = useState<Partial<SumsSettings>>({});
+  const [f, setF] = useState<Filter>({ subject: 0, grade: 0, topic: 0, diff: '', q: '' }), [s, setS] = useState<Partial<RoomSettings>>({}), [sums, setSums] = useState<Partial<SumsSettings>>({}), [fight, setFight] = useState<FightSettings>(FIGHT_DEFAULTS);
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), old = seat.last('host');
   if (!topics.data || !modes.data) return <Page><h1>{t('host.title')}</h1><Load error={topics.error ?? modes.error} retry={() => { topics.reload(); modes.reload(); }} /></Page>;
   const param = (p: Record<string, string | null>) => { const n = new URLSearchParams(sp); for (const [k, v] of Object.entries(p)) v === null ? n.delete(k) : n.set(k, v); setSp(n, { replace: true }); };
@@ -33,7 +35,7 @@ export function HostSetup() {
   const grades = [...new Set(topics.data.map((x) => x.grade))].sort((a, b) => a - b);
   const create = async () => {
     setBusy(true); setError(null);
-    const body = { mode, settings: { ...cfg, sums: sc }, ...(own ? { quizId: quiz!.id } : { practice: { topic: topic!.id, focus, difficulty: level } }) };
+    const body = { mode, settings: { ...cfg, sums: sc, fight }, ...(own ? { quizId: quiz!.id } : { practice: { topic: topic!.id, focus, difficulty: level } }) };
     const r = await send<{ pin: string; hostToken: string }>('host:create', body);
     setBusy(false); if (!r.ok) return setError(r.error);
     seat.set('host', { pin: r.pin, token: r.hostToken }); go('/host/room');
@@ -49,10 +51,12 @@ export function HostSetup() {
           {own ? (lib.data ? <QuizList lib={lib.data} f={f} set={setF} onPick={(z) => { param({ quiz: String(z.id) }); scrollTo({ top: 0 }); }} /> : <Load error={lib.error} retry={lib.reload} />)
             : <ul className="topics">{topics.data.filter((x) => x.grade === grade).map((x) => <li key={x.id}><button type="button" className={`topic g${x.grade}`} onClick={() => { param({ topic: x.id, focus: null }); scrollTo({ top: 0 }); }}><b>{l(x.name)}</b><span>{l(x.desc)}</span><i>{t('host.endless')}</i></button></li>)}</ul>}</>}
     </section>
-    {picked && <><section className="step"><h2>{t('host.step2')}</h2><div className="modes" role="radiogroup" aria-label={t('host.step2')}>{open.map((m) => <label key={m.id} className={`mode-card w-${m.id} ${m.id === 'sums' ? 'flagship' : ''}`}><input type="radio" name="mode" checked={mode === m.id} onChange={() => { param({ mode: m.id }); setS(({ teams: _, ...x }) => x); }} /><ModeArt mode={m.id} /><span className="mode-info"><b>{t(`mode.${m.id}`)}</b><span className="sub">{t(`modeSub.${m.id}`)}</span><span>{t(`modeText.${m.id}`)}</span><span className="pill">{m.id === 'sums' ? t('host.minPlayers', { n: MIN_PLAYERS }) : t(m.team ? 'host.team' : 'host.solo')}</span></span></label>)}</div></section>
+    {picked && <><section className="step"><h2>{t('host.step2')}</h2><div className="modes" role="radiogroup" aria-label={t('host.step2')}>{open.map((m) => <label key={m.id} className={`mode-card w-${m.id} ${ENGINE_MODES.includes(m.id) ? 'flagship' : ''}`}><input type="radio" name="mode" checked={mode === m.id} onChange={() => { param({ mode: m.id }); setS(({ teams: _, ...x }) => x); }} /><ModeArt mode={m.id} /><span className="mode-info"><b>{t(`mode.${m.id}`)}</b><span className="sub">{t(`modeSub.${m.id}`)}</span><span>{t(`modeText.${m.id}`)}</span><span className="pill">{ENGINE_MODES.includes(m.id) ? t('host.minPlayers', { n: MIN_PLAYERS }) : t(m.team ? 'host.team' : 'host.solo')}</span></span></label>)}</div></section>
       <section className="step"><h2>{t('host.step3')}</h2>
         {!own && <div className="chips big" role="radiogroup" aria-label={t('host.difficulty')}>{LEVELS.map((x) => <button key={x} type="button" role="radio" aria-checked={level === x} className={`lvl ${x}`} onClick={() => param({ level: x })}>{t(`level.${x}`)}</button>)}</div>}
-        {mode === 'sums' ? <div className="settings"><Select label={t('set.length')} value={sc.minutes} set={(minutes) => setSum({ minutes })} options={SUMS_CHOICES.minutes.map((n) => ({ v: n, label: minutes(n) }))} />
+        {mode === 'fight' ? <div className="settings"><Select label={t('set.boss')} value={fight.boss} set={(boss) => setFight({ boss })} options={FIGHT_CHOICES.boss.map((x) => ({ v: x, label: t(`set.boss.${x}`) }))} />
+          <div className="toggles"><Toggle label={t('set.late')} on={cfg.lateJoin} set={(lateJoin) => set({ lateJoin })} /></div></div>
+          : mode === 'sums' ? <div className="settings"><Select label={t('set.length')} value={sc.minutes} set={(minutes) => setSum({ minutes })} options={SUMS_CHOICES.minutes.map((n) => ({ v: n, label: minutes(n) }))} />
           <Select label={t('set.physicists')} value={sc.physicists} set={(physicists) => setSum({ physicists })} options={SUMS_CHOICES.physicists.map((n) => ({ v: n, label: n ? String(n) : t('set.autoCount') }))} />
           <Select label={t('set.tasks')} value={sc.tasks} set={(tasks) => setSum({ tasks })} options={SUMS_CHOICES.tasks.map((n) => ({ v: n, label: String(n) }))} />
           <Select label={t('set.killCd')} value={sc.killCooldown} set={(killCooldown) => setSum({ killCooldown })} options={SUMS_CHOICES.killCooldown.map((n) => ({ v: n, label: t('set.seconds', { n }) }))} />

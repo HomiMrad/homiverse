@@ -1,4 +1,5 @@
 import { sumsCs } from './sums.ts';
+import { fightCs } from './fight.ts';
 export const cs = {
   'app.tagline': 'Matika, kterou hraje celá třída',
   'nav.play': 'Hrát', 'nav.host': 'Hostovat hru', 'nav.join': 'Připojit se', 'nav.quizzes': 'Kvízy', 'nav.main': 'Hlavní nabídka', 'nav.home': 'HOMIverse, domů', 'nav.skip': 'Přejít na obsah',
@@ -7,7 +8,7 @@ export const cs = {
   'home.pin': 'PIN hry', 'home.joinBtn': 'Připojit se ke hře', 'home.hostBtn': 'Hostovat hru', 'home.exploreBtn': 'Prohlédnout kvízy', 'home.noAccount': 'Bez registrace. Hostovat může kdokoli s počítačem.',
   'home.demoQ': 'Zkus to hned: kam skočí liška?', 'home.demoRight': 'Přesně tam!', 'home.demoWrong': 'Vedle. Zkus to ještě jednou.', 'home.demoNext': 'Další příklad',
   'home.howTitle': 'Jak to funguje', 'home.how1': 'Otevři HOMIverse na počítači a vyber kvíz a herní režim.', 'home.how2': 'Hráči naskenují QR kód nebo zadají PIN a vytvoří si postavu.', 'home.how3': 'Odpovídejte, plánujte a sledujte živé pořadí na tabuli.',
-  'home.modesTitle': 'Sedm her, jedna třída', 'home.mathTitle': 'Matematika pro 1.–9. třídu', 'home.mathText': 'Nejvíc obsahu mají záporná čísla pro 6. třídu: devět témat, tři obtížnosti a souhrnné kvízy.', 'home.mathBtn': 'Otevřít záporná čísla',
+  'home.modesTitle': 'Osm her, jedna třída', 'home.mathTitle': 'Matematika pro 1.–9. třídu', 'home.mathText': 'Nejvíc obsahu mají záporná čísla pro 6. třídu: devět témat, tři obtížnosti a souhrnné kvízy.', 'home.mathBtn': 'Otevřít záporná čísla',
   'play.title': 'Jak chceš hrát?', 'play.joinTitle': 'Mám PIN', 'play.joinText': 'Připoj se ke hře, kterou někdo hostuje.', 'play.hostTitle': 'Chci hostovat', 'play.hostText': 'Spusť hru na počítači nebo tabuli a pozvi ostatní.',
   'foot.privacy': 'Ochrana soukromí', 'foot.terms': 'Podmínky používání', 'foot.admin': 'Správa',
   'diff.easy': 'Lehké', 'diff.medium': 'Střední', 'diff.hard': 'Těžké', 'diff.mixed': 'Mix',
@@ -64,5 +65,6 @@ export const cs = {
   'adm.sGames': 'Odehrané hry', 'adm.sPlayers': 'Účasti hráčů', 'adm.sAcc': 'Úspěšnost', 'adm.sRooms': 'Otevřené místnosti', 'adm.sOnline': 'Hráči online', 'adm.sPublished': 'Zveřejněné kvízy', 'adm.sQuestions': 'Otázky celkem', 'adm.sTop': 'Nejhranější kvízy', 'adm.sHard': 'Nejtěžší otázky', 'adm.sModes': 'Herní režimy', 'adm.sEmpty': 'Zatím se nic neodehrálo.', 'adm.sGamesN': 'Hry: {n}', 'adm.privacyNote': 'Ukládají se jen anonymní součty. Přezdívky ani odpovědi jednotlivých hráčů ne.',
   '404.title': 'Tady nic není', '404.text': 'Stránka neexistuje, nebo se přestěhovala.',
   ...sumsCs,
+  ...fightCs,
 };
 export type Key = keyof typeof cs;

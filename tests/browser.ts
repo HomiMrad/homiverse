@@ -40,7 +40,7 @@ if (!only || only === 'pages') {
 
 const names = ['Liška Ema', 'Kuba', 'Štěpán 7', 'Zuzka'];
 for (const m of MODES) {
-  if ((only && only !== m.id) || m.id === 'sums') continue;
+  if ((only && only !== m.id) || m.id === 'sums' || m.id === 'fight') continue;
   const h = await open(`/host?quiz=${m.id === 'dino' ? 35 : 30}&mode=${m.id}`, { viewport: { width: 1440, height: 810 } });
   // the host drives every step here, so the screenshots below catch each screen; the automatic timing is tested on its own further down
   await h.getByRole('switch', { name: 'Po výsledku pokračovat automaticky' }).click();
@@ -148,6 +148,70 @@ if (!only || only === 'sums') {
   assert.match(await phones[mi].locator('.sums-res .win').innerText(), /Matematici vyhráli|Mathematicians win/);
   assert.ok(await phones[mi].locator('.coins-earned').isVisible(), 'coins after a game');
   ok('Among Sums: setup, roles, driving, a whole task, lights out, a knockout, a meeting with chat and votes, the end and coins');
+  for (const p of [h, ...phones]) await p.context().close();
+}
+
+if (!only || only === 'fight') {
+  const { GROUND } = await import('../shared/fight.ts');
+  const h = await open('/host', { viewport: { width: 1440, height: 900 } });
+  await h.getByRole('button', { name: /Záporná čísla/ }).click();
+  await h.locator('.mode-card.w-fight').click(); await h.getByLabel('Síla Admina').selectOption('medium'); await look(h, 'fight-0-setup', true);
+  await h.getByRole('button', { name: 'Vytvořit místnost' }).click(); await h.waitForURL('**/host/room');
+  const pin = (await h.locator('.pin').getAttribute('aria-label'))!.replace(/ /g, ''), room = srv.rooms.map.get(pin)!;
+  assert.equal(room.mode, 'fight'); assert.equal(room.settings.fight?.boss, 'medium');
+  const phones: Page[] = [];
+  for (const [i, n] of ['Ada', 'Bořek', 'Cecílie', 'Dan'].entries()) {
+    const o = i === 2 ? { ...PHONE, viewport: { width: 844, height: 390 } } : i === 3 ? { ...PHONE, viewport: { width: 360, height: 640 } } : PHONE;
+    const p = await open(`/join/${pin}`, o, i === 1 ? 'en' : 'cs');
+    await p.locator('#nick').fill(n); await p.getByRole('button', { name: i === 1 ? 'Enter the game' : 'Vstoupit do hry' }).click(); await p.waitForURL('**/game'); phones.push(p);
+    if (i === 1) assert.equal(await h.getByRole('button', { name: 'Spustit hru' }).isDisabled(), true, 'two players are not enough');
+  }
+  await look(h, 'fight-1-lobby');
+  await h.getByRole('button', { name: 'Spustit hru' }).click(); await phones[0].locator('.ptut').waitFor(); await look(phones[0], 'fight-2-tutorial-phone');
+  await h.getByRole('button', { name: 'Začít hrát' }).click();
+  for (const p of phones) await p.locator('.fight-intro').waitFor(); await look(phones[0], 'fight-3-intro-phone'); await look(h, 'fight-3-intro');
+  for (const p of phones) await p.locator('.fight-canvas').waitFor({ timeout: 10000 });
+  const f = room.fight!, S = (i: number) => f.fp.get(room.players[i].id)!;
+  (f as any).stageT = 5900; await phones[0].locator('.fight.st-run').waitFor({ timeout: 5000 });
+  (f as any).laserCd = 1e9; await phones[0].waitForTimeout(400);
+  await look(phones[0], 'fight-4-run-phone'); await look(phones[1], 'fight-4-run-phone-en'); await look(phones[2], 'fight-4-run-phone-landscape'); await look(h, 'fight-4-run');
+  // running and jumping move the player on the server
+  const x0 = S(0).x;
+  await phones[0].keyboard.down('d'); await phones[0].waitForTimeout(300); await phones[0].locator('.jump-btn').dispatchEvent('pointerdown'); await phones[0].waitForTimeout(700); await phones[0].keyboard.up('d'); await phones[0].waitForTimeout(300);
+  if (!(S(0).x > x0 + 2)) problems.push(`fight: running right moved the server position only from ${x0} to ${S(0).x}`);
+  // a laser knocks Ada out, five right answers bring her back
+  S(0).hearts = 1; S(0).inv = 0; f.lasers.push({ id: 900, x0: 0, x1: f.course.W, y0: GROUND - 1.3, y1: GROUND - 0.2, warn: 300, live: 300, t: 0 });
+  await phones[0].locator('.fight-panel.k-revive').waitFor({ timeout: 4000 }); await look(phones[0], 'fight-5-down-phone'); await look(h, 'fight-5-down');
+  for (let i = 0; i < 5; i++) {
+    await phones[0].locator('.fight-panel .fb').waitFor({ state: 'detached' });
+    const pr = S(0).problem!; if (!pr) break; pr.lock = 0; const q = pr.q;
+    if (q.type === 'choice') await phones[0].locator('.fight-panel .opt').nth(q.data.correct!).click();
+    else { const a = q.data.answer!; if (a < 0) await phones[0].locator('.keypad .fn').first().click(); for (const c of String(Math.abs(a))) await phones[0].locator('.keypad > div').first().getByText(c === '.' ? ',' : c, { exact: true }).click(); await phones[0].locator('.keypad .primary').click(); }
+    if (i === 2) await look(phones[0], 'fight-6-streak-phone');
+  }
+  await phones[0].locator('.fight-panel').waitFor({ state: 'detached', timeout: 5000 });
+  if (S(0).down) problems.push('fight: five right answers did not bring the player back');
+  // through the three gates into the arena
+  for (let i = 0; i < 3; i++) { (f as any).sectionT = 1e9; await h.waitForTimeout(300); }
+  await phones[0].locator('.fight-card.rest').waitFor({ timeout: 4000 }); await look(phones[0], 'fight-7-rest-phone'); await look(h, 'fight-7-rest');
+  (f as any).stageT = 19800; await h.locator('.fight-host.st-fight').waitFor({ timeout: 4000 });
+  (f.boss as any).next = 1e9; (f.boss as any).minions = 1e9; await h.waitForTimeout(1200);
+  if (!(f.boss.hp < f.boss.max)) problems.push('fight: nobody damaged the Admin');
+  await look(phones[0], 'fight-8-arena-phone'); await look(phones[2], 'fight-8-arena-phone-landscape'); await look(h, 'fight-8-arena');
+  // the shield: everybody answers, the shield breaks
+  f.boss.hp = Math.floor(f.boss.max * 0.69);
+  for (const p of phones) await p.locator('.fight-panel.k-shield').waitFor({ timeout: 4000 });
+  await look(phones[0], 'fight-9-shield-phone'); await look(phones[1], 'fight-9-shield-phone-en'); await look(h, 'fight-9-shield');
+  while (f.boss.shield) for (let i = 0; i < 4; i++) { const pr = S(i).problem; if (!pr || !f.boss.shield) continue; pr.lock = 0; const q = pr.q; f.answer(room.players[i], pr.key, q.type === 'choice' ? q.data.correct : q.type === 'truefalse' ? q.data.truth : q.data.answer); }
+  for (const p of phones) await p.locator('.fight-panel').waitFor({ state: 'detached', timeout: 4000 });
+  // the last hit, the portal and the other dimension
+  f.boss.shields = 3; f.boss.hp = 3;
+  await h.locator('.fight-card.portal').waitFor({ timeout: 5000 }); await look(h, 'fight-10-portal');
+  await h.locator('.fight-host-res').waitFor({ timeout: 15000 }); for (const p of phones) await p.locator('.fight-res').waitFor();
+  await look(h, 'fight-11-results', true); await look(phones[0], 'fight-11-results-phone', true); await look(phones[1], 'fight-11-results-phone-en', true);
+  assert.match(await phones[0].locator('.fight-res .win').innerText(), /Vyhráli jste/);
+  assert.ok(await phones[0].locator('.coins-earned').isVisible(), 'coins after a game');
+  ok('Homi Fight: setup, intro, running and jumping, a knockout and five answers back, three gates, the arena, a shield broken by answers, the portal, results and coins');
   for (const p of [h, ...phones]) await p.context().close();
 }
 

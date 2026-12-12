@@ -3,6 +3,7 @@ import type { ModeId, RoomSettings } from './types.ts';
 /** `team` is only how a mode starts; the host can switch every mode between solo and two teams. */
 export const MODES: { id: ModeId; team: boolean }[] = [
   { id: 'sums', team: false },
+  { id: 'fight', team: false },
   { id: 'homiquiz', team: false },
   { id: 'starforge', team: true },
   { id: 'dino', team: true },
@@ -15,6 +16,8 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   rounds: 12, shuffle: true, speedBonus: true, timeFactor: 1, autoAdvance: true, chat: true, lateJoin: true, locked: false, teams: false,
 };
 export const MAX_PLAYERS = 60;
+/** modes that run on their own engine and need a few people to be fun */
+export const ENGINE_MODES: ModeId[] = ['sums', 'fight'];
 /**
  * How long one phone shows its own result. A right answer needs a moment; a wrong one needs
  * time to read the correct answer. The room itself waits REVEAL_WRONG_MS, so nobody is held up.
