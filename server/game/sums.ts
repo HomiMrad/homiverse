@@ -5,15 +5,14 @@
  */
 import type { Ack, Difficulty, Question, SumsSettings } from '../../shared/types.ts';
 import {
-  BUTTON, BUTTON_COOLDOWN, BUTTON_RANGE, blocked, DARK_VISION, GHOST_SPEED, KILL_RANGE, LIGHTS_PANEL, nextVent, PHRASE_NEEDS, PHRASES, PHYS_VISION, physicistsFor,
-  REACTOR_PANELS, REACTOR_SECONDS, REPORT_RANGE, ROOM_IDS, SABOTAGE_COOLDOWN, seat, sees, SPEED, START_KILL_COOLDOWN, TALK_SECONDS, TASK_IDS, TASK_STEPS, TASKS, USE_RANGE,
-  VENT_RANGE, VENTS, VISION, walkable, H, W,
-  type Phrase, type RoomId, type Seen, type SumsBoard, type SumsChat, type SumsMeeting, type SumsProblem, type SumsStage, type SumsTick, type SumsView, type TaskId,
+  BUTTON_COOLDOWN, BUTTON_RANGE, DARK_VISION, HURRY_SECONDS, KILL_RANGE, PHRASE_NEEDS, PHRASES, PHYS_VISION, physicistsFor, REACTOR_SECONDS, REPORT_RANGE, ROOM_IDS,
+  SABOTAGE_COOLDOWN, ship, shipFor, START_KILL_COOLDOWN, TALK_SECONDS, TASK_IDS, TASK_STEPS, USE_RANGE, VENT_RANGE, VISION,
+  type Phrase, type RoomId, type Seen, type Ship, type SumsBoard, type SumsChat, type SumsMeeting, type SumsProblem, type SumsStage, type SumsTick, type SumsView, type TaskId,
 } from '../../shared/sums.ts';
 import type { GP } from './types.ts';
 
 export const TICK_MS = 125;
-const EJECT_MS = 7000, WRONG_LOCK_MS = 3000;
+const EJECT_MS = 5000, WRONG_LOCK_MS = 3000;
 export const POINTS = { answer: 10, task: 100, knockout: 200, win: 300, goodVote: 150 } as const;
 type Target = TaskId | 'lights' | 'reactor0' | 'reactor1';
 
@@ -33,6 +32,7 @@ export interface SumsDeps {
 
 export class Sums {
   stage: SumsStage = 'play';
+  ship: Ship;
   sp = new Map<string, SP>();
   left: number; reactor: number | null = null; panels: [boolean, boolean] = [false, false]; lights = false;
   sab = 0; buttonCd = BUTTON_COOLDOWN * 1000;
@@ -46,6 +46,8 @@ export class Sums {
 
   constructor(players: GP[], private d: SumsDeps) {
     const s = d.settings, live = players.filter((p) => p.connected);
+    // a bigger class gets a bigger ship
+    this.ship = ship(s.ship && s.ship !== 'auto' ? s.ship : shipFor(live.length));
     const order = this.shuffle(live), nPhys = physicistsFor(order.length, s.physicists);
     this.left = s.minutes * 60_000;
     order.forEach((p, i) => {
@@ -60,14 +62,14 @@ export class Sums {
   private add(p: GP, role: 'math' | 'phys', late: boolean) {
     const tasks = this.shuffle(TASK_IDS).slice(0, this.d.settings.tasks).map((id) => ({ id, step: 0, done: false }));
     this.sp.set(p.id, {
-      p, role, alive: !late, x: BUTTON.x, y: BUTTON.y + 3, left: false, movedAt: 0, moveAt: Date.now(), fix: true,
+      p, role, alive: !late, x: this.ship.BUTTON.x, y: this.ship.BUTTON.y + 3 * this.ship.k, left: false, movedAt: 0, moveAt: Date.now(), fix: true,
       kill: START_KILL_COOLDOWN * 1000, buttons: 1, tasks, problem: null, vent: null, vote: null, said: [], knockouts: 0, points: 0, late,
     });
     p.data = { points: 0 };
   }
   private placeAll() {
     const all = [...this.sp.values()];
-    all.forEach((x, i) => { const s = seat(i, all.length); Object.assign(x, { x: s.x, y: s.y, vent: null, fix: true, moveAt: Date.now() }); });
+    all.forEach((x, i) => { const s = this.ship.seat(i, all.length); Object.assign(x, { x: s.x, y: s.y, vent: null, fix: true, moveAt: Date.now() }); });
   }
   start() { this.at = Date.now(); this.timer = setInterval(() => this.tick(), TICK_MS); this.log('start'); this.d.refresh(); }
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; }
@@ -89,8 +91,11 @@ export class Sums {
       if (this.left <= 0) return this.win('phys', 'time');
     } else if (this.stage === 'meeting' && this.meeting) {
       this.meeting.left -= dt;
-      const voters = this.alive(), talk = this.meeting.startedLeft - this.meeting.left < TALK_SECONDS * 1000;
-      if (this.meeting.left <= 0 || (!talk && voters.every((v) => v.vote !== null))) this.closeMeeting();
+      const voters = this.alive().filter((v) => v.p.connected), talk = this.meeting.startedLeft - this.meeting.left < TALK_SECONDS * 1000;
+      const votes = voters.filter((v) => v.vote !== null).length;
+      // people vote in seconds: once most have voted the rest get a short last call, once all have voted it ends
+      if (!talk && votes * 2 > voters.length && this.meeting.left > HURRY_SECONDS * 1000) { this.meeting.left = HURRY_SECONDS * 1000; this.d.refresh(); }
+      if (this.meeting.left <= 0 || (!talk && votes >= voters.length)) this.closeMeeting();
     } else if (this.stage === 'ejected') {
       this.ejectLeft -= dt;
       if (this.ejectLeft <= 0) this.resume();
@@ -113,10 +118,10 @@ export class Sums {
         if (o === x) continue;
         // the living never see ghosts; nobody sees a physicist inside a vent
         if ((!o.alive && !ghost) || o.vent !== null) continue;
-        if (!ghost && (Math.hypot(o.x - x.x, o.y - x.y) > r + 0.6 || !sees(x.x, x.y, o.x, o.y))) continue;
+        if (!ghost && (Math.hypot(o.x - x.x, o.y - x.y) > r + 0.6 || !this.ship.sees(x.x, x.y, o.x, o.y))) continue;
         seen.push([o.p.id, Math.round(o.x * 100) / 100, Math.round(o.y * 100) / 100, o.left ? 1 : 0, Date.now() - o.movedAt < 250 ? 1 : 0, o.alive ? 0 : 1]);
       }
-      const bodies = this.bodies.filter((b) => ghost || (Math.hypot(b.x - x.x, b.y - x.y) <= r + 0.6 && sees(x.x, x.y, b.x, b.y)));
+      const bodies = this.bodies.filter((b) => ghost || (Math.hypot(b.x - x.x, b.y - x.y) <= r + 0.6 && this.ship.sees(x.x, x.y, b.x, b.y)));
       const msg: SumsTick = {
         ...t, seen, bodies,
         me: { x: x.x, y: x.y, ghost, kill: Math.ceil(x.kill / 1000), sab: Math.ceil(this.sab / 1000), button: Math.ceil(this.buttonCd / 1000), inVent: x.vent !== null },
@@ -133,13 +138,13 @@ export class Sums {
     const s = this.sp.get(p.id);
     if (!s || this.stage !== 'play' || this.d.paused() || s.vent !== null) { if (s) s.fix = true; return { ok: false, error: 'not_now' }; }
     if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return { ok: false, error: 'bad_request' };
-    const now = Date.now(), dt = Math.min(1000, now - s.moveAt), max = (s.alive ? SPEED : GHOST_SPEED) * (dt / 1000) * 1.4 + 0.5;
+    const now = Date.now(), dt = Math.min(1000, now - s.moveAt), max = (s.alive ? this.ship.speed : this.ship.ghostSpeed) * (dt / 1000) * 1.4 + 0.5;
     const dx = x - s.x, dy = y - s.y, dist = Math.hypot(dx, dy);
-    let ok = dist <= max && x > 0.5 && y > 0.5 && x < W - 0.5 && y < H - 0.5;
+    let ok = dist <= max && x > 0.5 && y > 0.5 && x < this.ship.W - 0.5 && y < this.ship.H - 0.5;
     if (ok && s.alive) {
-      ok = !blocked(x, y, 0.2);
+      ok = !this.ship.blocked(x, y, 0.2);
       // the straight line must stay on the floor, so nobody slips through a wall
-      for (let i = 1, n = Math.ceil(dist / 0.2); ok && i < n; i++) if (!walkable(s.x + (dx * i) / n, s.y + (dy * i) / n)) ok = false;
+      for (let i = 1, n = Math.ceil(dist / 0.2); ok && i < n; i++) if (!this.ship.walkable(s.x + (dx * i) / n, s.y + (dy * i) / n)) ok = false;
     }
     if (!ok) { s.fix = true; s.moveAt = now; return { ok: false, error: 'bad_move' }; }
     if (dist > 0.01) { s.movedAt = now; if (Math.abs(dx) > 0.01) s.left = dx < 0; }
@@ -154,7 +159,7 @@ export class Sums {
     const s = this.sp.get(p.id), v = typeof id === 'string' ? this.sp.get(id) : undefined;
     if (!s || this.stage !== 'play' || this.d.paused() || s.role !== 'phys' || !s.alive || s.vent !== null) return { ok: false, error: 'not_now' };
     if (s.kill > 0) return { ok: false, error: 'cooldown' };
-    if (!v || !v.alive || v.role === 'phys' || !this.near(s, v.x, v.y, KILL_RANGE) || !sees(s.x, s.y, v.x, v.y)) return { ok: false, error: 'too_far' };
+    if (!v || !v.alive || v.role === 'phys' || !this.near(s, v.x, v.y, KILL_RANGE) || !this.ship.sees(s.x, s.y, v.x, v.y)) return { ok: false, error: 'too_far' };
     v.alive = false; v.problem = null; v.vote = null;
     this.bodies.push({ id: v.p.id, x: v.x, y: v.y });
     s.kill = this.d.settings.killCooldown * 1000; s.knockouts++; this.award(s, POINTS.knockout);
@@ -168,13 +173,13 @@ export class Sums {
     const s = this.sp.get(p.id);
     if (!s || this.stage !== 'play' || this.d.paused() || s.role !== 'phys' || !s.alive) return { ok: false, error: 'not_now' };
     if (action === 'enter') {
-      const i = VENTS.findIndex((v) => this.near(s, v.x, v.y, VENT_RANGE));
+      const i = this.ship.VENTS.findIndex((v) => this.near(s, v.x, v.y, VENT_RANGE));
       if (i < 0 || s.vent !== null) return { ok: false, error: 'too_far' };
       s.vent = i; s.problem = null;
-    } else if (action === 'next') { if (s.vent === null) return { ok: false, error: 'not_now' }; s.vent = nextVent(s.vent); }
+    } else if (action === 'next') { if (s.vent === null) return { ok: false, error: 'not_now' }; s.vent = this.ship.nextVent(s.vent); }
     else if (action === 'exit') { if (s.vent === null) return { ok: false, error: 'not_now' }; s.vent = null; }
     else return { ok: false, error: 'bad_request' };
-    if (s.vent !== null) { s.x = VENTS[s.vent].x; s.y = VENTS[s.vent].y; }
+    if (s.vent !== null) { s.x = this.ship.VENTS[s.vent].x; s.y = this.ship.VENTS[s.vent].y; }
     s.fix = true; s.moveAt = Date.now(); this.d.refresh(p);
     return { ok: true };
   }
@@ -196,12 +201,12 @@ export class Sums {
     if (!s || this.stage !== 'play' || this.d.paused() || s.vent !== null) return { ok: false, error: 'not_now' };
     let step = 0;
     if (target === 'lights') {
-      if (!this.lights || !s.alive || !this.near(s, LIGHTS_PANEL.x, LIGHTS_PANEL.y, USE_RANGE + 0.4)) return { ok: false, error: 'too_far' };
+      if (!this.lights || !s.alive || !this.near(s, this.ship.LIGHTS_PANEL.x, this.ship.LIGHTS_PANEL.y, USE_RANGE + 0.4)) return { ok: false, error: 'too_far' };
     } else if (target === 'reactor0' || target === 'reactor1') {
-      const i = target === 'reactor0' ? 0 : 1, panel = REACTOR_PANELS[i];
+      const i = target === 'reactor0' ? 0 : 1, panel = this.ship.REACTOR_PANELS[i];
       if (this.reactor === null || this.panels[i] || !s.alive || !this.near(s, panel.x, panel.y, USE_RANGE + 0.4)) return { ok: false, error: 'too_far' };
-    } else if (typeof target === 'string' && target in TASKS) {
-      const t = s.tasks.find((x) => x.id === target), spot = TASKS[target as TaskId];
+    } else if (typeof target === 'string' && target in this.ship.TASKS) {
+      const t = s.tasks.find((x) => x.id === target), spot = this.ship.TASKS[target as TaskId];
       if (!t || t.done || !this.near(s, spot.x, spot.y, USE_RANGE + 0.4)) return { ok: false, error: 'too_far' };
       step = t.step;
     } else return { ok: false, error: 'bad_request' };
@@ -269,7 +274,7 @@ export class Sums {
     const s = this.sp.get(p.id);
     if (!s || this.stage !== 'play' || this.d.paused() || !s.alive || s.vent !== null) return { ok: false, error: 'not_now' };
     if (this.reactor !== null) return { ok: false, error: 'emergency' };
-    const b = this.bodies.find((x) => this.near(s, x.x, x.y, REPORT_RANGE) && sees(s.x, s.y, x.x, x.y));
+    const b = this.bodies.find((x) => this.near(s, x.x, x.y, REPORT_RANGE) && this.ship.sees(s.x, s.y, x.x, x.y));
     if (!b) return { ok: false, error: 'too_far' };
     this.callMeeting(s, b.id);
     return { ok: true };
@@ -278,7 +283,7 @@ export class Sums {
     const s = this.sp.get(p.id);
     if (!s || this.stage !== 'play' || this.d.paused() || !s.alive || s.vent !== null) return { ok: false, error: 'not_now' };
     if (this.reactor !== null) return { ok: false, error: 'emergency' };
-    if (!this.near(s, BUTTON.x, BUTTON.y, BUTTON_RANGE)) return { ok: false, error: 'too_far' };
+    if (!this.near(s, this.ship.BUTTON.x, this.ship.BUTTON.y, BUTTON_RANGE)) return { ok: false, error: 'too_far' };
     if (s.buttons < 1) return { ok: false, error: 'no_buttons' };
     if (this.buttonCd > 0) return { ok: false, error: 'cooldown' };
     s.buttons--;
@@ -372,9 +377,9 @@ export class Sums {
   view(p: GP): SumsView {
     const s = this.sp.get(p.id), over = this.stage === 'over';
     const roles = over ? Object.fromEntries([...this.sp.values()].map((x) => [x.p.id, x.role])) : null;
-    if (!s) return { role: 'math', ghost: true, mates: [], tasks: [], problem: null, dead: this.knownDead, ejected: this.ejected, buttonsLeft: 0, meeting: this.meetingView(), winner: this.winner, why: this.why, roles, knockouts: 0, physCount: this.physCount() };
+    if (!s) return { ship: this.ship.size, role: 'math', ghost: true, mates: [], tasks: [], problem: null, dead: this.knownDead, ejected: this.ejected, buttonsLeft: 0, meeting: this.meetingView(), winner: this.winner, why: this.why, roles, knockouts: 0, physCount: this.physCount() };
     return {
-      role: s.role, ghost: !s.alive, mates: s.role === 'phys' ? [...this.sp.values()].filter((x) => x.role === 'phys' && x !== s).map((x) => x.p.id) : [],
+      ship: this.ship.size, role: s.role, ghost: !s.alive, mates: s.role === 'phys' ? [...this.sp.values()].filter((x) => x.role === 'phys' && x !== s).map((x) => x.p.id) : [],
       tasks: s.tasks.map((t) => ({ ...t })), problem: this.problemView(s), dead: this.knownDead, ejected: this.ejected, buttonsLeft: s.buttons,
       meeting: this.meetingView(), winner: this.winner, why: this.why, roles, knockouts: s.knockouts, physCount: this.physCount(),
     };
@@ -382,7 +387,7 @@ export class Sums {
   physCount() { return [...this.sp.values()].filter((x) => x.role === 'phys').length; }
   board(): SumsBoard {
     return {
-      stage: this.stage, left: Math.max(0, this.left), progress: this.progress(), lights: this.lights, reactor: this.reactor === null ? null : Math.max(0, this.reactor),
+      ship: this.ship.size, stage: this.stage, left: Math.max(0, this.left), progress: this.progress(), lights: this.lights, reactor: this.reactor === null ? null : Math.max(0, this.reactor),
       dead: this.knownDead, ejected: this.ejected, meeting: this.meetingView(), winner: this.winner, why: this.why,
       roles: this.stage === 'over' ? Object.fromEntries([...this.sp.values()].map((x) => [x.p.id, x.role])) : null, physCount: this.physCount(), last: this.last,
     };

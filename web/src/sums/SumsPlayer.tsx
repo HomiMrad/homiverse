@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BUTTON, BUTTON_RANGE, GHOST_SPEED, KILL_RANGE, LIGHTS_PANEL, PHRASE_NEEDS, PHRASES, REACTOR_PANELS, REPORT_RANGE, ROOM_IDS, SPEED, step, TASKS, TASK_STEPS, USE_RANGE, VENT_RANGE, VENTS,
+  BUTTON_RANGE, KILL_RANGE, PHRASE_NEEDS, PHRASES, REPORT_RANGE, ROOM_IDS, ship, TASKS, TASK_STEPS, USE_RANGE, VENT_RANGE,
   VISION, PHYS_VISION, DARK_VISION, type Phrase, type RoomId, type SumsProblem, type SumsTick, type SumsView, type TaskId,
 } from '../../../shared/sums.ts';
 import type { Avatar as A, PlayerSnapshot, PublicPlayer } from '../../../shared/types.ts';
@@ -80,6 +80,7 @@ export function SumsPlay({ s }: { s: PlayerSnapshot }) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       const el = canvas.current, box = wrap.current, tk = tick.current, m = me.current, { s: snap, v: view } = live_.current;
       if (!el || !box || !tk || !m || !view) return;
+      const sh = ship(view.ship), { BUTTON, LIGHTS_PANEL, REACTOR_PANELS, TASKS: SPOTS, VENTS } = sh;
       const w = box.clientWidth, h = box.clientHeight, d = dpr();
       if (el.width !== Math.round(w * d) || el.height !== Math.round(h * d)) { el.width = Math.round(w * d); el.height = Math.round(h * d); }
       const ghost = tk.me.ghost, frozen = tk.stage !== 'play' || snap.paused || tk.me.inVent || !!view.problem;
@@ -91,8 +92,8 @@ export function SumsPlay({ s }: { s: PlayerSnapshot }) {
       const len = Math.hypot(dx, dy); if (len > 1) { dx /= len; dy /= len; }
       let moving = false;
       if (!frozen && len > 0.08) {
-        const sp = (ghost ? GHOST_SPEED : SPEED) * dt;
-        const [nx, ny] = step(m.x, m.y, dx * sp, dy * sp, ghost);
+        const sp = (ghost ? sh.ghostSpeed : sh.speed) * dt;
+        const [nx, ny] = sh.step(m.x, m.y, dx * sp, dy * sp, ghost);
         moving = Math.hypot(nx - m.x, ny - m.y) > 0.001; m.x = nx; m.y = ny; if (Math.abs(dx) > 0.15) m.left = dx < 0;
       }
       if (now - sentAt > 100 && (Math.abs(m.x - sent.x) > 0.01 || Math.abs(m.y - sent.y) > 0.01 || m.left !== sent.left)) {
@@ -104,7 +105,7 @@ export function SumsPlay({ s }: { s: PlayerSnapshot }) {
       // camera and drawing
       const tsec = now / 1000, ctx = el.getContext('2d')!, scale = Math.max(34, Math.min(72, Math.min(w, h) / 8.6));
       const cam: Cam = { x: m.x, y: m.y - 0.6, s: scale, w, h };
-      drawShip(ctx, cam, { t: tsec, myTasks: view.tasks, lights: tk.lights, reactor: tk.reactor !== null, panels: tk.panels, vents: view.role === 'phys' && !ghost, labels });
+      drawShip(ctx, cam, { sh, t: tsec, myTasks: view.tasks, lights: tk.lights, reactor: tk.reactor !== null, panels: tk.panels, vents: view.role === 'phys' && !ghost, labels });
       const d2 = dpr(); ctx.setTransform(scale * d2, 0, 0, scale * d2, (w / 2 - cam.x * scale) * d2, (h / 2 - cam.y * scale) * d2);
       for (const b of tk.bodies) { const p = byIdRef.current.get(b.id); if (p) drawBody(ctx, { x: b.x, y: b.y, avatar: p.avatar }, tsec); }
       drawTrails(ctx, dt);
@@ -118,7 +119,7 @@ export function SumsPlay({ s }: { s: PlayerSnapshot }) {
       // vision: physicists see further, darkness hits only mathematicians
       if (!ghost) {
         const r = tk.lights && view.role === 'math' ? DARK_VISION : view.role === 'phys' ? PHYS_VISION : VISION;
-        drawFog(ctx, cam, m.x, m.y, r, 0.9);
+        drawFog(ctx, sh, cam, m.x, m.y, r, 0.9);
       }
       if (tk.reactor !== null) REACTOR_PANELS.forEach((p, i) => !tk.panels[i] && pointer(ctx, cam, p.x, p.y, '#FF3B5C'));
       if (tk.lights && !ghost) pointer(ctx, cam, LIGHTS_PANEL.x, LIGHTS_PANEL.y, '#FFB020');
@@ -126,7 +127,7 @@ export function SumsPlay({ s }: { s: PlayerSnapshot }) {
       const near = (x: number, y: number, r: number) => Math.hypot(m.x - x, m.y - y) <= r;
       let use: Use | null = null;
       if (!tk.me.inVent && tk.stage === 'play') {
-        const task = view.tasks.find((x) => !x.done && near(TASKS[x.id].x, TASKS[x.id].y, USE_RANGE));
+        const task = view.tasks.find((x) => !x.done && near(SPOTS[x.id].x, SPOTS[x.id].y, USE_RANGE));
         if (task) use = task.id;
         else if (!ghost && tk.lights && near(LIGHTS_PANEL.x, LIGHTS_PANEL.y, USE_RANGE)) use = 'lights';
         else if (!ghost && tk.reactor !== null && !tk.panels[0] && near(REACTOR_PANELS[0].x, REACTOR_PANELS[0].y, USE_RANGE)) use = 'reactor0';
@@ -202,7 +203,7 @@ export function SumsPlay({ s }: { s: PlayerSnapshot }) {
     </div>}
     <ErrorNote code={error} />
     {v.problem && <TaskPanel p={v.problem} phys={phys} />}
-    {map && <div className="sums-map-wrap" role="dialog" aria-label={t('sums.map')}><SumsMap me={me.current} tasks={v.tasks} lights={!!h?.lights} reactor={h?.reactor != null} panels={h?.panels ?? [false, false]} /><button type="button" className="btn primary" onClick={() => setMap(false)}>{t('ui.close')}</button></div>}
+    {map && <div className="sums-map-wrap" role="dialog" aria-label={t('sums.map')}><SumsMap size={v.ship} me={me.current} tasks={v.tasks} lights={!!h?.lights} reactor={h?.reactor != null} panels={h?.panels ?? [false, false]} /><button type="button" className="btn primary" onClick={() => setMap(false)}>{t('ui.close')}</button></div>}
     {sab && <div className="sab-menu" role="dialog" aria-label={t('sums.sabotage')}><button type="button" className="btn" onClick={() => { setSab(false); void act('s:sab', { kind: 'lights' }); }}><Glyph id="bulb" />{t('sums.sabLights')}</button><button type="button" className="btn danger" onClick={() => { setSab(false); void act('s:sab', { kind: 'reactor' }); }}><Glyph id="reactor" />{t('sums.sabReactor')}</button><button type="button" className="btn ghost" onClick={() => setSab(false)}>{t('ui.cancel')}</button></div>}
     {v.meeting && <Meeting s={s} v={v} />}
   </div>;

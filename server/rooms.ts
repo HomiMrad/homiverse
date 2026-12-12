@@ -28,7 +28,7 @@ function sumsSettings(x: any) {
   return {
     minutes: pick(x?.minutes, C.minutes, D.minutes), physicists: pick(x?.physicists, C.physicists, D.physicists), tasks: pick(x?.tasks, C.tasks, D.tasks),
     killCooldown: pick(x?.killCooldown, C.killCooldown, D.killCooldown), meetingSeconds: pick(x?.meetingSeconds, C.meetingSeconds, D.meetingSeconds),
-    confirmEjects: typeof x?.confirmEjects === 'boolean' ? x.confirmEjects : D.confirmEjects,
+    confirmEjects: typeof x?.confirmEjects === 'boolean' ? x.confirmEjects : D.confirmEjects, ship: pick(x?.ship, C.ship, D.ship),
   };
 }
 const DIFF = { easy: 0, medium: 1, hard: 2 };

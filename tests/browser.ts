@@ -143,6 +143,7 @@ if (!only || only === 'sums') {
   for (const [i, p] of phones.entries()) { if (i === vi) continue; await p.locator('.crew li', { hasText: physNick }).locator('button').click(); await p.locator('.vote-row .btn.danger').click(); }
   await phones[mi].locator('.eject').waitFor({ timeout: 8000 }); await look(phones[mi], 'sums-10-eject-phone'); await look(h, 'sums-10-eject');
   await h.locator('.sums-host-res').waitFor({ timeout: 15000 }); for (const p of phones) await p.locator('.sums-res').waitFor();
+  await h.waitForTimeout(1300); // the podium rises in over 1.2 s
   await look(h, 'sums-11-results', true); await look(phones[mi], 'sums-11-results-phone', true); await look(phones[1], 'sums-11-results-phone-en', true);
   assert.match(await phones[mi].locator('.sums-res .win').innerText(), /Matematici vyhráli|Mathematicians win/);
   assert.ok(await phones[mi].locator('.coins-earned').isVisible(), 'coins after a game');

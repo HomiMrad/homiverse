@@ -40,7 +40,7 @@ export interface RoomSettings {
   /** Among Sums only */
   sums?: SumsSettings;
 }
-export interface SumsSettings { minutes: number; physicists: number; tasks: number; killCooldown: number; meetingSeconds: number; confirmEjects: boolean }
+export interface SumsSettings { minutes: number; physicists: number; tasks: number; killCooldown: number; meetingSeconds: number; confirmEjects: boolean; ship: 'auto' | 'small' | 'medium' | 'large' }
 
 export type Answer = number | boolean;
 

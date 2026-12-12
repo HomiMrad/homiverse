@@ -27,11 +27,12 @@ A spaceship mission for 3 or more players, about 10 minutes.
 - Everybody rides around the ship on their phone (joystick on the left side, or arrow keys and E on a laptop).
 - **Mathematicians** repair the ship: each task is a console with a chain of three problems. A wrong answer locks the console for 3 seconds, shows the right answer, and swaps the problem. Every repair fills the shared repair bar.
 - **Physicists** (about one in seven players, secret) only pretend. They knock mathematicians out with a ruler, hop through vents, turn off the lights or overheat the reactor.
-- Find someone knocked out? **Report** it, or press the **emergency button** in the Dome (once each). The class talks out loud for 15 seconds, then everybody votes on their phone. Preset phrases ("I suspect …", "… was with me") replace typing.
+- Find someone knocked out? **Report** it, or press the **emergency button** in the Dome (once each). Voting opens after 5 seconds; the class talks out loud while voting on their phones. Once more than half have voted, the rest get 10 seconds; once everybody has voted, the meeting ends. Preset phrases ("I suspect …", "… was with me") replace typing.
+- **The ship grows with the class:** small up to 10 players, medium up to 20, large for more (about 2.9 times the floor of the small one, with wider corridors and slightly faster riding). The teacher can also pick a size.
 - Mathematicians win by repairing the whole ship or voting out every physicist. Physicists win when they are as many as the mathematicians, when the reactor overheats, or when time runs out.
 - Knocked-out mathematicians become ghosts and can still finish their tasks.
 - The big screen shows the ship, the repair bar, alarms and the meetings, never where anybody is.
-- Settings: length (6 to 15 minutes), number of physicists, tasks per player, ruler recharge, meeting length, whether the role of a voted-out player is revealed.
+- Settings: ship size, length (6 to 15 minutes), number of physicists, tasks per player, ruler recharge, meeting length, whether the role of a voted-out player is revealed.
 
 ## The quiz games
 

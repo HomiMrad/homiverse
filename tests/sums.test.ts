@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomAvatar } from '../shared/avatar.ts';
-import { BUTTON, LIGHTS_PANEL, physicistsFor, REACTOR_PANELS, SUMS_DEFAULTS, TALK_SECONDS, TASK_STEPS, TASKS, VENTS, type SumsTick, type SumsView } from '../shared/sums.ts';
+import { BUTTON, HURRY_SECONDS, LIGHTS_PANEL, physicistsFor, REACTOR_PANELS, ship, SHIP_SIZES, shipFor, SUMS_DEFAULTS, TALK_SECONDS, TASK_STEPS, TASKS, VENTS, type SumsTick, type SumsView } from '../shared/sums.ts';
 import type { Difficulty, HostSnapshot, PlayerSnapshot, SumsSettings } from '../shared/types.ts';
 import { Sums } from '../server/game/sums.ts';
 import type { GP } from '../server/game/types.ts';
@@ -200,6 +200,51 @@ test('a late joiner floats in as a ghost who can still repair; a removed physici
   g.join(late); assert.equal(S(late).alive, false); assert.equal(S(late).role, 'math');
   const total = g.total; assert.equal(g.total, total);
   g.remove(phys[0]); assert.equal(g.winner, 'math');
+});
+
+
+test('three ship sizes: every console, vent, panel and seat is reachable on each', () => {
+  let area = 0;
+  for (const size of SHIP_SIZES) {
+    const sh = ship(size), { W, H } = sh, seen = new Uint8Array(W * H), s0 = sh.seat(0, 10), q = [[s0.x | 0, s0.y | 0]];
+    seen[(s0.y | 0) * W + (s0.x | 0)] = 1;
+    while (q.length) { const [x, y] = q.pop()!; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (sh.walkable(nx, ny) && !seen[ny * W + nx]) { seen[ny * W + nx] = 1; q.push([nx, ny]); } } }
+    const reach = (n: string, p: { x: number; y: number }) => { assert.ok(seen[(p.y | 0) * W + (p.x | 0)], `${size}: ${n} cannot be reached`); assert.ok(!sh.blocked(p.x, p.y), `${size}: ${n} stands in a wall`); };
+    for (const [id, t] of Object.entries(sh.TASKS)) { reach(id, t); assert.equal(sh.roomAt(t.x, t.y), t.room, `${size}: ${id} left its room`); }
+    sh.VENTS.forEach((v, i) => reach(`vent ${i}`, v)); sh.REACTOR_PANELS.forEach((p, i) => reach(`reactor ${i}`, p)); reach('lights', sh.LIGHTS_PANEL);
+    for (const n of [3, 10, 20, 30, 50]) for (let i = 0; i < n; i++) reach(`seat ${i}/${n}`, sh.seat(i, n));
+    const floor = sh.GRID.reduce((a, v) => a + (v === 1 ? 1 : 0), 0);
+    assert.ok(floor > area * 1.5, `${size}: floor ${floor} is not clearly bigger than ${area}`); area = floor;
+  }
+  assert.equal(shipFor(3), 'small'); assert.equal(shipFor(10), 'small'); assert.equal(shipFor(11), 'medium'); assert.equal(shipFor(20), 'medium'); assert.equal(shipFor(21), 'large'); assert.equal(shipFor(40), 'large');
+});
+
+test('the ship grows with the class, or is the one the teacher chose', () => {
+  assert.equal(game(6).g.ship.size, 'small'); assert.equal(game(15).g.ship.size, 'medium'); assert.equal(game(30).g.ship.size, 'large');
+  assert.equal(game(30, { ship: 'small' }).g.ship.size, 'small');
+  const { g, players } = game(30); assert.equal(g.view(players[0]).ship, 'large'); assert.equal(g.board().ship, 'large');
+  // a task on the large ship works at its own console
+  const { g: g2, math, S, put, solve } = game(25), p = math[0], t = S(p).tasks[0], spot = g2.ship.TASKS[t.id];
+  put(p, TASKS[t.id].x, TASKS[t.id].y); assert.equal(g2.use(p, t.id).ok, false, 'the small ship\'s spot is not the console on the large ship');
+  put(p, spot.x, spot.y); assert.ok(g2.use(p, t.id).ok); for (let i = 0; i < TASK_STEPS; i++) solve(p); assert.equal(g2.done, 1);
+});
+
+test('voting is quick: everybody voted ends it, most voted leaves a short last call, the disconnected do not hold it up', () => {
+  const { g, players, S, put, run } = game(10, { meetingSeconds: 90 }), all = players.filter((p) => S(p).alive);
+  put(all[0], BUTTON.x, BUTTON.y + 1.5); g.buttonCd = 0; assert.ok(g.button(all[0]).ok);
+  run(100); assert.equal(g.stage, 'meeting');
+  g.meeting!.left = g.meeting!.startedLeft - TALK_SECONDS * 1000 - 1;
+  for (const p of all.slice(0, 6)) assert.ok(g.vote(p, 'skip').ok);
+  run(100); assert.ok(g.meeting!.left <= HURRY_SECONDS * 1000, 'six of ten voted: ten seconds left at most');
+  all[9].connected = false;
+  for (const p of all.slice(6, 9)) g.vote(p, 'skip');
+  run(100); assert.equal(g.stage, 'ejected', 'all connected voted: the meeting ends at once');
+});
+
+test('a meeting with nobody voting still ends on time', () => {
+  const { g, players, S, put, run } = game(5, { meetingSeconds: 30 }), p = players.find((x) => S(x).alive)!;
+  put(p, BUTTON.x, BUTTON.y + 1.5); g.buttonCd = 0; g.button(p);
+  run(29_000); assert.equal(g.stage, 'meeting'); run(1500); assert.equal(g.stage, 'ejected');
 });
 
 // ───────────── through the network ─────────────

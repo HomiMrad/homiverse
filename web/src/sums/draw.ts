@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { Avatar } from '../../../shared/types.ts';
-import { BUTTON, FURNITURE, GRID, H, LIGHTS_PANEL, REACTOR_PANELS, ROOMS, TASKS, tile, VENTS, W, type RoomId, type TaskId } from '../../../shared/sums.ts';
+import { ROOMS as SMALL_ROOMS, type RoomId, type Ship, type TaskId } from '../../../shared/sums.ts';
 import { Rider } from '../components/Rides.tsx';
 
 // ───────────── sprites ─────────────
@@ -35,35 +35,26 @@ export const ROOM_COLOR: Record<RoomId, string> = {
 };
 const HALL = '#272C52', HULL = '#151938', EDGE = '#8FA6FF';
 
-/** Every border between floor and wall, merged into long lines once. */
-const EDGES: [number, number, number, number][] = (() => {
-  const out: [number, number, number, number][] = [];
+/** Floor tiles grouped by colour and every border between floor and wall, worked out once per ship size. */
+const ART = new Map<string, { edges: [number, number, number, number][]; floor: Map<string, Path2D> }>();
+function art(sh: Ship) {
+  const have = ART.get(sh.size); if (have) return have;
+  const { W, H, GRID, tile } = sh, edges: [number, number, number, number][] = [], floor = new Map<string, Path2D>();
   const solid = (x: number, y: number) => tile(x, y) === 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (solid(x, y)) continue;
-    if (solid(x, y - 1)) out.push([x, y, x + 1, y]);
-    if (solid(x, y + 1)) out.push([x, y + 1, x + 1, y + 1]);
-    if (solid(x - 1, y)) out.push([x, y, x, y + 1]);
-    if (solid(x + 1, y)) out.push([x + 1, y, x + 1, y + 1]);
-  }
-  return out;
-})();
-const roomOf = (x: number, y: number): RoomId | null => {
-  for (const [id, [x0, y0, x1, y1]] of Object.entries(ROOMS)) if (x >= x0 && x < x1 && y >= y0 && y < y1) return id as RoomId;
-  return null;
-};
-/** Floor tiles grouped by colour, so a frame draws a few paths instead of thousands of squares. */
-const FLOOR: Map<string, Path2D> = (() => {
-  const m = new Map<string, Path2D>();
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (solid(x, y - 1)) edges.push([x, y, x + 1, y]);
+    if (solid(x, y + 1)) edges.push([x, y + 1, x + 1, y + 1]);
+    if (solid(x - 1, y)) edges.push([x, y, x, y + 1]);
+    if (solid(x + 1, y)) edges.push([x + 1, y, x + 1, y + 1]);
     if (GRID[y * W + x] === 0) continue;
-    const r = roomOf(x, y), c = r ? ROOM_COLOR[r] : HALL;
-    if (!m.has(c)) m.set(c, new Path2D());
-    m.get(c)!.rect(x, y, 1, 1);
+    const r = sh.roomAt(x, y), c = r ? ROOM_COLOR[r] : HALL;
+    if (!floor.has(c)) floor.set(c, new Path2D());
+    floor.get(c)!.rect(x, y, 1, 1);
   }
-  return m;
-})();
-const STARS = Array.from({ length: 420 }, (_, i) => ({ x: ((i * 7919) % 1000) / 1000 * (W + 40) - 20, y: ((i * 104729) % 1000) / 1000 * (H + 30) - 15, r: 0.02 + ((i * 31) % 7) / 100, tw: i % 5 }));
+  const a = { edges, floor }; ART.set(sh.size, a); return a;
+}
+const STARS = Array.from({ length: 700 }, (_, i) => ({ x: ((i * 7919) % 1000) / 1000 * 160 - 20, y: ((i * 104729) % 1000) / 1000 * 110 - 15, r: 0.02 + ((i * 31) % 7) / 100, tw: i % 5 }));
 
 export interface Cam { x: number; y: number; s: number; w: number; h: number }
 const toScreen = (c: Cam, x: number, y: number) => [(x - c.x) * c.s + c.w / 2, (y - c.y) * c.s + c.h / 2];
@@ -71,10 +62,10 @@ const apply = (ctx: CanvasRenderingContext2D, c: Cam) => ctx.setTransform(c.s * 
 export const dpr = () => Math.min(2, window.devicePixelRatio || 1);
 
 export interface ShipState {
-  t: number; myTasks: { id: TaskId; done: boolean }[]; lights: boolean; reactor: boolean; panels: [boolean, boolean]; vents: boolean; labels: Record<RoomId, string>;
+  sh: Ship; t: number; myTasks: { id: TaskId; done: boolean }[]; lights: boolean; reactor: boolean; panels: [boolean, boolean]; vents: boolean; labels: Record<RoomId, string>;
 }
 export function drawShip(ctx: CanvasRenderingContext2D, c: Cam, st: ShipState) {
-  const d = dpr();
+  const d = dpr(), sh = st.sh, { W, H, ROOMS, FURNITURE, BUTTON, VENTS, TASKS, LIGHTS_PANEL, REACTOR_PANELS } = sh, { floor: FLOOR, edges: EDGES } = art(sh);
   ctx.setTransform(d, 0, 0, d, 0, 0);
   ctx.fillStyle = '#060A22'; ctx.fillRect(0, 0, c.w, c.h);
   // stars drift slower than the ship: a little depth for free
@@ -98,8 +89,8 @@ export function drawShip(ctx: CanvasRenderingContext2D, c: Cam, st: ShipState) {
   for (let y = y0; y <= y1; y++) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
   ctx.stroke();
   // room labels painted on the floor
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.font = '800 1.1px Unbounded Variable, system-ui';
-  for (const [id, [rx0, ry0, rx1, ry1]] of Object.entries(ROOMS)) ctx.fillText(st.labels[id as RoomId].toUpperCase(), (rx0 + rx1) / 2, (ry0 + ry1) / 2 + (id === 'dome' ? -3.6 : 0));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.font = `800 ${(1.1 * sh.k).toFixed(2)}px Unbounded Variable, system-ui`;
+  for (const [id, [rx0, ry0, rx1, ry1]] of Object.entries(ROOMS)) ctx.fillText(st.labels[id as RoomId].toUpperCase(), (rx0 + rx1) / 2, (ry0 + ry1) / 2 + (id === 'dome' ? -3.6 * sh.k : 0));
   // neon edge where floor meets wall
   ctx.strokeStyle = EDGE; ctx.lineWidth = 0.09; ctx.shadowColor = EDGE; ctx.shadowBlur = 8 * d; ctx.lineCap = 'round';
   ctx.beginPath(); for (const [a, b, e, f] of EDGES) { if (e < x0 - 1 || a > x1 + 1 || f < y0 - 1 || b > y1 + 1) continue; ctx.moveTo(a, b); ctx.lineTo(e, f); } ctx.stroke();
@@ -213,7 +204,8 @@ export function drawTrails(ctx: CanvasRenderingContext2D, dt: number) {
 // ───────────── what you can see ─────────────
 const RAYS = 180;
 /** The part of the ship you can see: rays stop at walls, not at furniture. */
-export function sight(x: number, y: number, r: number): [number, number][] {
+export function sight(sh: Ship, x: number, y: number, r: number): [number, number][] {
+  const { tile } = sh;
   const pts: [number, number][] = [];
   for (let i = 0; i < RAYS; i++) {
     const a = (i / RAYS) * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
@@ -225,7 +217,7 @@ export function sight(x: number, y: number, r: number): [number, number][] {
   return pts;
 }
 let fogCanvas: HTMLCanvasElement | null = null;
-export function drawFog(ctx: CanvasRenderingContext2D, c: Cam, x: number, y: number, r: number, darkness: number) {
+export function drawFog(ctx: CanvasRenderingContext2D, sh: Ship, c: Cam, x: number, y: number, r: number, darkness: number) {
   const d = dpr(), cw = ctx.canvas.width, ch = ctx.canvas.height;
   fogCanvas ??= document.createElement('canvas');
   if (fogCanvas.width !== cw || fogCanvas.height !== ch) { fogCanvas.width = cw; fogCanvas.height = ch; }
@@ -237,7 +229,7 @@ export function drawFog(ctx: CanvasRenderingContext2D, c: Cam, x: number, y: num
   const g = f.createRadialGradient(x, y, r * 0.55, x, y, r);
   g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   f.fillStyle = g; f.beginPath();
-  for (const [px, py] of sight(x, y, r)) f.lineTo(px, py);
+  for (const [px, py] of sight(sh, x, y, r)) f.lineTo(px, py);
   f.closePath(); f.fill();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(fogCanvas, 0, 0);
   void d;
@@ -253,3 +245,4 @@ export function pointer(ctx: CanvasRenderingContext2D, c: Cam, tx: number, ty: n
   ctx.restore();
 }
 export const useCam = apply;
+void SMALL_ROOMS;

@@ -34,7 +34,7 @@ export function SumsHost({ s }: { s: HostSnapshot }) {
         : m ? <div className="meeting host"><header><h1>{m.body ? t('sums.bodyFound', { nick: nick(m.body) }) : t('sums.emergencyBy', { nick: nick(m.by) })}</h1><p className="clock">{m.talkLeft > 0 ? t('sums.talk', { n: Math.ceil(m.talkLeft / 1000) }) : t('sums.voteNow', { n: Math.ceil(m.endsIn / 1000) })}</p></header>
           <ul className="crew">{s.players.map((p) => { const v = m.votes.find((x) => x.id === p.id); return <li key={p.id} className={`${out(p.id) || !v ? 'out' : ''} ${p.id === m.by ? 'caller' : ''}`}><div><Avatar a={p.avatar} size="100%" /><b>{p.nick}</b>{v?.voted && <i className="voted">{t('sums.voted')}</i>}{(out(p.id) || !v) && <i className="x">✕</i>}</div></li>; })}</ul>
           <ul className="m-chat-big" aria-live="polite">{m.chat.slice(-6).map((c) => <li key={c.id}><Avatar a={byId.get(c.from)?.avatar ?? s.players[0].avatar} size={36} /><b>{nick(c.from)}:</b> {phraseText(t, c, nick)}</li>)}</ul></div>
-        : <SumsMap big dark={b.lights} lights={b.lights} reactor={b.reactor !== null} />}
+        : <SumsMap size={b.ship} big dark={b.lights} lights={b.lights} reactor={b.reactor !== null} />}
       <aside className="sh-crew"><h2>{t('sums.crew')}</h2><p className="small">{t('sums.amongYou', { n: b.physCount })}</p><ul>{s.players.map((p) => <li key={p.id} className={out(p.id) ? 'out' : ''}><Avatar a={p.avatar} size={40} /><b>{p.nick}</b>{b.ejected.includes(p.id) ? <small>{t('sums.ejectedTag')}</small> : b.dead.includes(p.id) ? <small>{t('sums.deadTag')}</small> : null}</li>)}</ul>
         <ul className="feed">{s.events.filter((e) => e.key.startsWith('sums.')).slice(-4).map((e) => <li key={e.id}>{event('log', e, s.mode)}</li>)}</ul></aside>
     </div>
