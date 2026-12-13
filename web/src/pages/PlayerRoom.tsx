@@ -13,6 +13,7 @@ import { Backdrop, Moved, MyStatus, teamKey, Unit } from '../scenes/Scenes.tsx';
 import { answerText, Badges, Podium, TeamWinner } from './HostRoom.tsx';
 import { SumsPlay, SumsResults, SumsRole } from '../sums/SumsPlayer.tsx';
 import { FightIntro, FightPlay, FightResults } from '../fight/FightPlay.tsx';
+import { FightTutorial } from '../fight/Rules.tsx';
 import { Coins } from '../components/AvatarEditor.tsx';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -60,6 +61,7 @@ function Lobby({ s, chat }: P & { chat: { id: number; nick: string; msg: number;
 function Tutorial({ s }: P) {
   const { t } = useI18n(), ready = () => void send('player:ready');
   if (s.me.ready) return <div className="wait"><Avatar a={s.me.avatar} size={150} className="bob" /><h1>{t(`mode.${s.mode}`)}</h1><p role="status">{t('tut.waiting')}</p></div>;
+  if (s.mode === 'fight') return <FightTutorial avatar={s.me.avatar} ready={ready} />;
   return <div className="ptut"><h1>{t(`mode.${s.mode}`)}</h1><p className="sub">{t(`modeSub.${s.mode}`)}</p>{s.me.team !== null && <p className={`team-tag t${s.me.team}`}>{t('lob.yourTeam', { team: t(teamKey(s.mode, s.me.team)) })}</p>}<div className="tut-card"><Icon id={UNIT_ICON[s.mode]} size={52} /><ul><li>{t(`tut.${s.mode}.1` as Key)}</li><li>{t(`tut.${s.mode}.2` as Key)}</li>{s.me.team !== null && <li>{t(`tut.teamRule.${s.mode}`)}</li>}</ul></div><button type="button" className="btn primary big" onClick={ready}>{t('tut.done')}</button></div>;
 }
 function Results({ s }: P) {

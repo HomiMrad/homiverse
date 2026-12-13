@@ -36,20 +36,22 @@ A spaceship mission for 3 or more players, about 10 minutes.
 
 ## Homi Fight
 
-A boss fight of the whole class against the Admin, a giant in a black coat with glasses, for 3 or more players. About 8 minutes on easy, 9 on medium, 10 on hard (the Admin's strength is a setting).
+A boss fight of the whole class against the Admin, a giant in a black coat with glasses, for 3 or more players. About 7 minutes on easy, 8 on medium, 9 on hard (the Admin's strength is a setting).
 
-1. **The run.** Everybody runs a side-scrolling obstacle course on their phone (joystick on the left, a big **Jump** button on the right, twice for a double jump; arrow keys and Space on a laptop). The Admin fires lasers from behind: a red band warns for about a second before the beam. Pits, spikes and laser gates cost a heart. Three sections, each ending at a gate that opens when most of the class stands in front of it (never before 40 to 50 seconds); stragglers are pulled along, the downed get up, everybody gets two hearts.
-2. **The rest stop.** 20 seconds in the arena, all hearts refilled.
-3. **The fight.** Every player's gun fires by itself, at a small admin close by or at the Admin. Standing close to him does more damage. He sweeps lasers (jump the low one, leave the platforms for the high one), slams the floor (jump the shock wave), sends small admins, and in his second half sends a laser wall with one opening. At 70 %, 40 % and 15 % health he raises a **shield**: every phone gets a question, every right answer cracks it; if nobody breaks it in 45 seconds it explodes and everybody loses a heart.
-4. **Hearts and coming back.** 5 hearts. At zero you are down: answer **5 questions right in a row** (a wrong one starts the count again), or a friend stands next to you for 2.5 seconds.
-5. **The end.** The last hit opens a portal and everybody falls into a strange dimension. If everybody is down at once, the Admin wins. There is no ranking: the results show what each player did (damage, small admins, shield hits, rescues, right answers) and five awards.
+**One button.** The hero runs and shoots by itself; the player only jumps: a tap anywhere on the screen (or the Space bar, the up arrow, W or Enter on a laptop), a second tap in the air jumps once more. Everything dangerous comes along the floor, and when an attack is about to reach your hero the phone shows a big **JUMP!** (on the big screen, **JUMP!** for the floor laser that hits everyone). Before the game every phone shows the four rules in pictures and a place to try the jump.
 
-The Admin's health grows with the number of players, so 3 and 30 players fight about equally long. Questions come from the chosen topic, so the game works for any subject. The big screen shows the whole fight and speaks for the Admin; phones show his lines as subtitles.
+1. **The run.** A few seconds of flat ground, then spikes and pits, each cleared by one jump (green arrows mark the ones just ahead). The Admin burns stretches of the floor from behind: a red band rises for about a second, then burns. A spike, a pit or the laser costs a heart; a pit also puts you back a few steps. Three parts of 40 to 50 seconds, each ending at a gate that opens when most of the class stands in front of it; stragglers are pulled along, the knocked out get up, everybody gets two hearts. Nobody can lose on the run.
+2. **The arena.** 12 seconds to get ready (and to try a jump), all hearts refilled. Everybody has a spot on the floor facing the Admin and stays there.
+3. **The fight.** Guns fire by themselves while the hero stands, at a small admin coming close or at the Admin. He burns the whole floor, stomps (a shock wave runs along the floor; two in his second half) and sends lines of small admins. At 70 %, 40 % and 15 % health he raises a **shield**: every phone gets a question, every right answer of anybody cracks it. Broken, it brings the knocked out back and gives everybody a heart; if nobody breaks it in 45 seconds it explodes and everybody loses a heart.
+4. **Hearts and coming back.** 5 hearts. At zero you are out: answer **3 questions right** (a wrong one only waits a moment and never resets the count) and you are back with the class.
+5. **The end.** The last hit opens a portal and everybody falls into a strange dimension. If everybody in the arena is out at once, the Admin wins. There is no ranking: the results show what each player did (damage, small admins, shield hits, dodges, right answers) and five awards.
 
-**Voice and music.** The game plays recorded files when they exist and otherwise synthesizes the music and shows the Admin's lines as text. Put MP3 files here (names must match exactly):
+Dodging is judged on the server with a little slack (about a third of a second before and almost half a second after the danger arrives), because a phone's jump reaches the server a moment later. The Admin's health grows with the number of players, so 3 and 30 players fight about equally long. Questions come from the chosen topic, so the game works for any subject.
 
-- `web/public/audio/boss/cs/<line>.mp3` and `web/public/audio/boss/en/<line>.mp3`, where `<line>` is one of: `laugh`, `welcome`, `run`, `slow`, `allYouGot`, `getThem`, `laser`, `hide`, `oneDown`, `whoSaves`, `what`, `together`, `children`, `serious`, `nonono`, `fading`, `stopShooting`, `beatMe`, `argh`, `alwaysLose`. The texts are in `web/src/i18n/fight.ts` (`line.…`).
-- `web/public/audio/music/run.mp3`, `fight.mp3`, `rest.mp3` (each loops).
+**Voice and music.** The big screen speaks for the Admin; phones show his lines as subtitles. The Czech voice (all 20 lines, the ElevenLabs voice "Joe") and the battle music are in `web/public/audio`. Missing files are simply skipped: without a recording the line is only shown as text, and without music files the music is synthesized. File names:
+
+- `web/public/audio/boss/<cs|en>/<line>.mp3`, where `<line>` is one of: `laugh`, `welcome`, `run`, `slow`, `allYouGot`, `getThem`, `laser`, `hide`, `oneDown`, `whoSaves`, `what`, `together`, `children`, `serious`, `nonono`, `fading`, `stopShooting`, `beatMe`, `argh`, `alwaysLose`. The texts are in `web/src/i18n/fight.ts` (`line.…`). English recordings are not there yet.
+- `web/public/audio/music/fight.mp3` loops during the run and the fight; `rest.mp3` (optional) during the arena countdown.
 
 ## The quiz games
 

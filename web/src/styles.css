@@ -299,12 +299,43 @@ dialog { border: 0; border-radius: 26px; padding: 0; width: min(94vw, 520px); ma
 .boss-bar.big { font-size: 1.15rem; } .boss-bar.big i { height: 28px; } .boss-bar .shield-n { color: #7CE0FF; }
 .boss-say { position: absolute; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 46px); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); margin: 0; background: #2A0716ee; border: 2px solid #FF4F7A; color: #fff; border-radius: 16px; padding: 8px 14px; font-weight: 700; text-align: center; animation: pop 0.25s ease-out; pointer-events: none; z-index: 3; }
 .boss-say b { color: #FF8AA6; } .boss-say.big { top: 70px; font-size: clamp(1.1rem, 2.2vw, 2rem); padding: 12px 24px; border-radius: 22px; }
-.jump-btn { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 104px; height: 104px; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, #FFF1A8, #FFC629 60%, #E09A00); color: #2A1248; font: 900 1.05rem var(--display); box-shadow: 0 6px 0 #9A6A00, 0 10px 30px #0008; touch-action: none; z-index: 4; }
+.jump-btn { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 92px; height: 92px; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, #FFF1A8, #FFC629 60%, #E09A00); color: #2A1248; font: 900 1.7rem/1 var(--display); display: grid; place-content: center; box-shadow: 0 6px 0 #9A6A00, 0 10px 30px #0008; touch-action: none; z-index: 4; opacity: 0.92; }
+.jump-btn span { font-size: 0.72rem; font-weight: 800; }
 .jump-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #9A6A00, 0 6px 18px #0008; }
-.fight .joy i { transition: none; }
-.fight .joy-hint { max-width: 38vw; }
+/* the game says when to jump */
+.jump-cue { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); margin: 0; display: flex; align-items: center; gap: 8px; font: 900 clamp(2.2rem, 11vw, 4.2rem)/1 var(--display); color: #FFE36B; text-shadow: 0 4px 0 #9A6A00, 0 0 28px #FFC629aa; pointer-events: none; z-index: 4; animation: cue 0.3s ease-out infinite alternate; white-space: nowrap; }
+.jump-cue span { font-size: 0.8em; } .jump-cue.big { top: 34%; font-size: clamp(3rem, 8vw, 7rem); }
+@keyframes cue { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) translateY(-6px) scale(1.12); } }
+.tap-hint { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(34px, calc(env(safe-area-inset-bottom) + 20px)); max-width: calc(100% - 140px); margin: 0; background: #ffffff1f; border: 2px solid #ffffff44; border-radius: 99px; padding: 8px 16px; font-weight: 800; pointer-events: none; animation: breathe 1.8s ease-in-out infinite; z-index: 3; }
+@keyframes breathe { 50% { opacity: 0.55; } }
+.fight-wait { position: absolute; left: 50%; top: 26%; transform: translateX(-50%); margin: 0; background: #140A30e6; border: 2px solid #5CF2D6; border-radius: 16px; padding: 8px 16px; font-weight: 800; pointer-events: none; text-align: center; max-width: 86vw; z-index: 3; }
+/* the rules in pictures */
+.fight-rules { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; text-align: left; width: 100%; }
+.fight-rules li { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; background: #1E1242eb; box-shadow: inset 0 0 0 1px #ffffff1f; border-radius: 18px; padding: 8px 12px; }
+.fight-rules b { display: block; font: 800 1rem/1.2 var(--display); } .fight-rules span { display: block; font-size: 0.86rem; opacity: 0.88; font-weight: 600; line-height: 1.3; }
+.fight-rules.big { gap: 10px; } .fight-rules.big li { padding: 10px 20px; border-radius: 22px; gap: 18px; } .fight-rules.big b { font-size: clamp(1.15rem, 2vw, 1.8rem); } .fight-rules.big span { font-size: clamp(0.95rem, 1.3vw, 1.2rem); }
+.fight-tut { color: #fff; gap: 12px; } .fight-tut h1 { color: #FFE36B; }
+.fight-tut .try { position: relative; height: 128px; border: 2px dashed #ffffff66; border-radius: 22px; background: linear-gradient(#2B0F52, #4A1660); color: #fff; overflow: hidden; display: block; width: 100%; padding: 0; touch-action: none; cursor: pointer; font: inherit; }
+.fight-tut .try::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 20px; background: #241B4D; border-top: 3px solid #FF4FD8; }
+.fight-tut .try .hero { position: absolute; left: 18%; bottom: 20px; line-height: 0; }
+.fight-tut .try .hero.hop { animation: tryhop 0.7s cubic-bezier(0.3, 0.7, 0.4, 1); }
+@keyframes tryhop { 45% { transform: translateY(-64px); } }
+.fight-tut .try .spike { position: absolute; bottom: 20px; width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-bottom: 22px solid #C7CCE6; animation: spike 2.6s linear infinite; }
+@keyframes spike { from { left: 105%; } to { left: -10%; } }
+.fight-tut .try b { position: absolute; top: 10px; right: 14px; left: 40%; text-align: right; font: 800 0.95rem/1.25 var(--display); }
+.fight-tut .try.tried { border-color: #5CF2A6; border-style: solid; } .fight-tut .try.tried b { color: #5CF2A6; }
+.fight-tut-host .fight-rules { max-width: 1000px; margin: 10px auto; }
+.fight-intro .tap-line { display: flex; align-items: center; gap: 10px; font: 800 1.2rem var(--display); color: #FFE36B; }
+.fight-card.intro.low { top: auto; bottom: 4%; transform: translateX(-50%); width: min(92%, 980px); background: #140A30e6; }
+.fight-card .fight-rules li { background: #ffffff12; box-shadow: none; }
+.fh-shield { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; background: #0B2A3Ae8; border: 3px solid #7CE0FF; border-radius: 22px; padding: 14px 28px; z-index: 3; text-align: center; animation: pop 0.3s; }
+.fh-shield b { font: 900 clamp(1.6rem, 3.4vw, 3rem) var(--display); color: #7CE0FF; } .fh-shield span { font-weight: 750; font-size: 1.2rem; }
+.fight-panel header .pict { flex: none; }
+.shield-meter { display: grid; gap: 4px; } .shield-meter i { display: block; height: 14px; border-radius: 99px; background: #ffffff22; overflow: hidden; } .shield-meter s { display: block; height: 100%; background: repeating-linear-gradient(135deg, #7CE0FF 0 8px, #3FB8E8 8px 16px); transition: width 0.2s; }
+.shield-meter p { margin: 0; font-weight: 750; font-size: 0.9rem; color: #BDEFFF; } .shield-meter .soon { color: #FF8AA6; }
+@media (prefers-reduced-motion: reduce) { .jump-cue, .tap-hint, .fight-tut .try .spike { animation: none; } }
 .fight-toast { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); margin: 0; background: #5CF2A6; color: #063; font: 800 1.5rem var(--display); padding: 12px 24px; border-radius: 20px; animation: pop 0.4s; pointer-events: none; z-index: 5; }
-.fight-tip { position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%); width: max-content; max-width: 80vw; margin: 0; background: #ffffffe6; color: #2A1248; border-radius: 12px; padding: 6px 12px; font-weight: 700; font-size: 0.85rem; pointer-events: none; }
+.fight-tip { position: absolute; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 100px); transform: translateX(-50%); width: max-content; max-width: 80vw; margin: 0; background: #ffffffe6; color: #2A1248; border-radius: 12px; padding: 6px 12px; font-weight: 700; font-size: 0.85rem; pointer-events: none; }
 .fight-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 520px); display: grid; justify-items: center; gap: 8px; text-align: center; margin: 0; padding: 20px 22px; border-radius: 26px; background: #140A30d9; border: 2px solid #FF4FD877; pointer-events: none; z-index: 2; animation: pop 0.35s ease-out; }
 .fight-card h1 { font-size: clamp(1.6rem, 7vw, 2.8rem); margin: 0; } .fight-card p { margin: 0; font-weight: 650; } .fight-card .small { opacity: 0.8; font-size: 0.9rem; }
 .fight-card.portal { top: auto; bottom: 6%; transform: translateX(-50%); background: #ffffffcc; color: #2A1248; border-color: #fff; } .fight-card.lost { border-color: #FF3B5C; }
@@ -343,3 +374,6 @@ dialog { border: 0; border-radius: 26px; padding: 0; width: min(94vw, 520px); ma
 .award { margin: 0; font-weight: 800; color: #8A2BB5; }
 .fight-hero { display: flex; align-items: flex-end; gap: 4px; } .fight-hero svg { filter: drop-shadow(0 6px 10px #0008); }
 @media (max-width: 900px) { .fight-host { grid-template-columns: 1fr; } .fh-crew { max-height: none; } .fight-host.intro { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+.tut-host .fight-rules li { display: grid; background: #1E1242eb; color: #fff; padding: 10px 22px; font-size: inherit; }
+.fight-tut-host { gap: 14px; margin: 1.5vh auto; } .fight-tut-host h1 { font-size: clamp(2rem, 4.5vw, 3.4rem); }
+.tut-host .fight-rules li::before { content: none; }

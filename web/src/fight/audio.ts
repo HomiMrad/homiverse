@@ -32,7 +32,8 @@ export async function voice(line: Line, lang: Lang) {
 // ───────────── music ─────────────
 type Level = 0 | 1 | 2 | 3;
 let ac: AudioContext | null = null, master: GainNode | null = null, timer: number | null = null, step = 0, nextAt = 0, level: Level = 0, file: HTMLAudioElement | null = null, usingFile = false, noise: AudioBuffer | null = null;
-const TRACK: Record<Level, string> = { 0: 'rest', 1: 'run', 2: 'fight', 3: 'fight' };
+/** one recorded battle track carries the run and the fight; the rest stop stays calm (synthesized unless rest.mp3 exists) */
+const TRACK: Record<Level, string> = { 0: 'rest', 1: 'fight', 2: 'fight', 3: 'fight' };
 function duck(on: boolean) { if (master && ac) master.gain.setTargetAtTime(on ? 0.05 : 0.13, ac.currentTime, 0.1); if (file) file.volume = on ? 0.25 : 0.6; }
 function ctx() {
   ac ??= new AudioContext();

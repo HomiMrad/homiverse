@@ -1,7 +1,7 @@
 /**
  * Homi Fight under load: tsx tests/load-fight.ts [rooms] [players] [seconds]
- * Every phone runs and jumps with the real physics and reports its position 11 times a second, like a real phone.
- * Half of the time is measured on the run, half in the arena with minions, lasers and shooting.
+ * Every phone runs by itself and jumps now and then with the real physics, reporting its hero 11 times a second, like a real phone.
+ * Half of the time is measured on the run, half in the arena with small admins, lasers, waves and shooting.
  * The clients live in this process too, so the total CPU is an upper bound; the game loop of the server is measured on its own.
  */
 import { performance } from 'node:perf_hooks';
@@ -26,7 +26,7 @@ for (let r = 0; r < +R; r++) {
   pins.push(c.pin);
   for (let i = 0; i < +P; i++) {
     const s = open(); socks.push(s);
-    let me: Body | null = null, seed = 0, st = 'intro', gates = 0, dir = 1, jumpAt = Date.now() + Math.random() * 1500, last = Date.now();
+    let me: Body | null = null, seed = 0, st = 'intro', gates = 0, jumpAt = Date.now() + Math.random() * 1500, last = Date.now();
     s.on('state', (x: any) => { const v = x?.me?.data as FightView | null; if (v?.seed) seed = v.seed; });
     s.on('fight', (t: FightTick) => { ticks++; bytes += JSON.stringify(t).length; st = t.st; gates = t.gates; if (!me) { const m = t.ps.find((p) => p[0] === myId); if (m) me = body(m[1], m[2]); } });
     s.on('fme', (x: { fix?: [number, number] }) => { if (x.fix) { fixes++; me = body(x.fix[0], x.fix[1]); } });
@@ -37,18 +37,16 @@ for (let r = 0; r < +R; r++) {
       const now = Date.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (!me || !seed || !['run', 'rest', 'fight'].includes(st)) return;
       const arena = st !== 'run', lv = arena ? ARENA : course(seed, 'medium');
-      if (arena && Math.random() < 0.02) dir = -dir;
       const jump = now > jumpAt; if (jump) jumpAt = now + 600 + Math.random() * 1400;
-      const x0 = me.x; step(lv, me, arena ? dir : 1, jump || (me.vx === 0 && me.ground), dt, gates);
-      if (arena && Math.abs(me.x - x0) < 0.01) dir = -dir;
-      if (me.y > 17) return;
+      const x0 = me.x, y0 = me.y; step(lv, me, arena ? 0 : 1, jump, dt, gates);
+      if (me.y > 17 || (Math.abs(me.x - x0) < 0.005 && Math.abs(me.y - y0) < 0.005)) return;
       moves++; s.volatile.emit('f:move', { x: me.x, y: me.y, vx: me.vx, vy: me.vy });
     }, 90).unref();
   }
   await call(h, 'host:next'); await call(h, 'host:next');
 }
 await new Promise((z) => setTimeout(z, 5500));
-for (const pin of pins) (srv.rooms.map.get(pin)!.fight as any).stageT = 6000;
+for (const pin of pins) (srv.rooms.map.get(pin)!.fight as any).stageT = 8000;
 await new Promise((z) => setTimeout(z, 1500));
 const measure = async (secs: number) => {
   ticks = 0; bytes = 0; fixes = 0; moves = 0; loopMs = 0;
@@ -62,8 +60,8 @@ const measure = async (secs: number) => {
   };
 };
 const run = await measure(+S / 2);
-// into the arena: everybody shoots, the Admin attacks and sends small admins
-for (const pin of pins) { const f = srv.rooms.map.get(pin)!.fight!; for (let i = 0; i < 3; i++) { (f as any).sectionT = 1e9; await new Promise((z) => setTimeout(z, 250)); } (f as any).stageT = 19900; }
+// into the arena: everybody shoots, the Admin attacks with lasers and waves and sends small admins
+for (const pin of pins) { const f = srv.rooms.map.get(pin)!.fight!; for (let i = 0; i < 3; i++) { (f as any).sectionT = 1e9; await new Promise((z) => setTimeout(z, 250)); } (f as any).stageT = 11900; }
 await new Promise((z) => setTimeout(z, 3000));
 for (const pin of pins) { const f = srv.rooms.map.get(pin)!.fight!; (f as any).summon(); }
 const arena = await measure(+S / 2);

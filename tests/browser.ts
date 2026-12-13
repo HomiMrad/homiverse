@@ -152,7 +152,7 @@ if (!only || only === 'sums') {
 }
 
 if (!only || only === 'fight') {
-  const { GROUND } = await import('../shared/fight.ts');
+  const { WALL_X, REVIVE_NEED } = await import('../shared/fight.ts');
   const h = await open('/host', { viewport: { width: 1440, height: 900 } });
   await h.getByRole('button', { name: /Záporná čísla/ }).click();
   await h.locator('.mode-card.w-fight').click(); await h.getByLabel('Síla Admina').selectOption('medium'); await look(h, 'fight-0-setup', true);
@@ -167,37 +167,77 @@ if (!only || only === 'fight') {
     if (i === 1) assert.equal(await h.getByRole('button', { name: 'Spustit hru' }).isDisabled(), true, 'two players are not enough');
   }
   await look(h, 'fight-1-lobby');
-  await h.getByRole('button', { name: 'Spustit hru' }).click(); await phones[0].locator('.ptut').waitFor(); await look(phones[0], 'fight-2-tutorial-phone');
+  // the tutorial: the rules in pictures and a place to try the one button
+  await h.getByRole('button', { name: 'Spustit hru' }).click(); await phones[0].locator('.fight-tut').waitFor(); await look(phones[0], 'fight-2-tutorial-phone', true); await look(phones[3], 'fight-2-tutorial-phone-small', true); await look(h, 'fight-2-tutorial');
+  await phones[0].locator('.fight-tut .try').dispatchEvent('pointerdown'); await phones[0].locator('.fight-tut .try.tried').waitFor(); await phones[0].waitForTimeout(250); await look(phones[0], 'fight-2-tutorial-tried');
+  await phones[0].getByRole('button', { name: 'Rozumím, jdu do toho' }).click(); await phones[0].locator('.wait').waitFor();
   await h.getByRole('button', { name: 'Začít hrát' }).click();
   for (const p of phones) await p.locator('.fight-intro').waitFor(); await look(phones[0], 'fight-3-intro-phone'); await look(h, 'fight-3-intro');
   for (const p of phones) await p.locator('.fight-canvas').waitFor({ timeout: 10000 });
   const f = room.fight!, S = (i: number) => f.fp.get(room.players[i].id)!;
-  (f as any).stageT = 5900; await phones[0].locator('.fight.st-run').waitFor({ timeout: 5000 });
-  (f as any).laserCd = 1e9; await phones[0].waitForTimeout(400);
+  await phones[0].locator('.fight-card.intro').waitFor(); await look(phones[0], 'fight-3-intro-card'); await look(h, 'fight-3-intro-card');
+  (f as any).stageT = 7900; await phones[0].locator('.fight.st-run').waitFor({ timeout: 5000 });
+  (f as any).laserCd = 1e9;
+  // every phone presses the space bar a moment before each obstacle, judged from where the server sees its hero
+  const jumped = phones.map(() => new Set<number>()); let jumping = true;
+  void (async () => {
+    while (jumping) {
+      for (let i = 0; i < phones.length; i++) {
+        const s = S(i); if (!s || s.down || f.stage !== 'run') continue;
+        for (const [ox] of f.course.obstacles) { const d = ox - s.x; if (d > 0.5 && d < 1.9 && !jumped[i].has(ox)) { jumped[i].add(ox); void phones[i].keyboard.press('Space').catch(() => {}); } }
+      }
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  })();
+  // the hero runs by itself
+  const x0 = S(0).x; await phones[0].waitForTimeout(1500);
+  if (!(S(0).x > x0 + 4)) problems.push(`fight: the hero did not run on its own, ${x0} → ${S(0).x}`);
+  await phones[0].waitForTimeout(6000);
+  // the big screen plays the Admin's recorded voice and the battle music
+  const heard = await h.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('/audio/')));
+  if (!heard.some((n) => n.includes('/audio/boss/cs/'))) problems.push(`fight: the big screen did not load the Admin's voice (${heard.join(', ')})`);
+  if (!heard.some((n) => n.endsWith('/audio/music/fight.mp3'))) problems.push(`fight: the big screen did not load the battle music (${heard.join(', ')})`);
   await look(phones[0], 'fight-4-run-phone'); await look(phones[1], 'fight-4-run-phone-en'); await look(phones[2], 'fight-4-run-phone-landscape'); await look(h, 'fight-4-run');
-  // running and jumping move the player on the server
-  const x0 = S(0).x;
-  await phones[0].keyboard.down('d'); await phones[0].waitForTimeout(300); await phones[0].locator('.jump-btn').dispatchEvent('pointerdown'); await phones[0].waitForTimeout(700); await phones[0].keyboard.up('d'); await phones[0].waitForTimeout(300);
-  if (!(S(0).x > x0 + 2)) problems.push(`fight: running right moved the server position only from ${x0} to ${S(0).x}`);
-  // a laser knocks Ada out, five right answers bring her back
-  S(0).hearts = 1; S(0).inv = 0; f.lasers.push({ id: 900, x0: 0, x1: f.course.W, y0: GROUND - 1.3, y1: GROUND - 0.2, warn: 300, live: 300, t: 0 });
+  const hurt = [0, 1, 2, 3].filter((i) => S(i).hearts < 5 || S(i).down).map((i) => `${room.players[i].nick} ${S(i).hearts}`);
+  if (hurt.length) problems.push(`fight: jumping a moment before each obstacle still cost hearts: ${hurt.join(', ')}`);
+  for (let i = 0; i < 4; i++) S(i).hearts = 5;
+  // a tap anywhere jumps: the server sees the hero in the air
+  const air0 = S(0).air; await phones[0].locator('.fight-canvas').dispatchEvent('pointerdown'); await phones[0].waitForTimeout(250);
+  if (!(S(0).air > air0)) problems.push('fight: a tap on the screen did not make the hero jump');
+  // a floor laser ahead of everybody: the JUMP! cue shows up, then a knockout and three answers back
+  (f as any).laserCd = 1e9; f.lasers.push({ id: 900, x0: S(0).x + 3, x1: S(0).x + 12, warn: 1600, live: 400, t: 0, seen: new Set() });
+  await phones[0].locator('.jump-cue').waitFor({ timeout: 3000 }); await phones[0].screenshot({ path: `${OUT}/fight-4b-cue-phone.png` }); await phones[2].screenshot({ path: `${OUT}/fight-4b-cue-landscape.png` });
+  await phones[0].waitForTimeout(1200);
+  S(0).hearts = 1; S(0).inv = 0; (f as any).hurt(S(0));
   await phones[0].locator('.fight-panel.k-revive').waitFor({ timeout: 4000 }); await look(phones[0], 'fight-5-down-phone'); await look(h, 'fight-5-down');
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < REVIVE_NEED; i++) {
     await phones[0].locator('.fight-panel .fb').waitFor({ state: 'detached' });
     const pr = S(0).problem!; if (!pr) break; pr.lock = 0; const q = pr.q;
     if (q.type === 'choice') await phones[0].locator('.fight-panel .opt').nth(q.data.correct!).click();
     else { const a = q.data.answer!; if (a < 0) await phones[0].locator('.keypad .fn').first().click(); for (const c of String(Math.abs(a))) await phones[0].locator('.keypad > div').first().getByText(c === '.' ? ',' : c, { exact: true }).click(); await phones[0].locator('.keypad .primary').click(); }
-    if (i === 2) await look(phones[0], 'fight-6-streak-phone');
+    if (i === 1) await look(phones[0], 'fight-6-got-phone');
   }
   await phones[0].locator('.fight-panel').waitFor({ state: 'detached', timeout: 5000 });
-  if (S(0).down) problems.push('fight: five right answers did not bring the player back');
+  if (S(0).down) problems.push(`fight: ${REVIVE_NEED} right answers did not bring the player back`);
+  // waiting at a closed gate
+  const g0 = f.course.sections[0]; S(1).x = g0.gateX - 1.2; S(1).fix = true; await phones[1].locator('.fight-wait').waitFor({ timeout: 3000 }); await look(phones[1], 'fight-6b-gate-wait-en');
   // through the three gates into the arena
+  jumping = false;
   for (let i = 0; i < 3; i++) { (f as any).sectionT = 1e9; await h.waitForTimeout(300); }
   await phones[0].locator('.fight-card.rest').waitFor({ timeout: 4000 }); await look(phones[0], 'fight-7-rest-phone'); await look(h, 'fight-7-rest');
-  (f as any).stageT = 19800; await h.locator('.fight-host.st-fight').waitFor({ timeout: 4000 });
+  (f as any).stageT = 11800; await h.locator('.fight-host.st-fight').waitFor({ timeout: 4000 });
   (f.boss as any).next = 1e9; (f.boss as any).minions = 1e9; await h.waitForTimeout(1200);
   if (!(f.boss.hp < f.boss.max)) problems.push('fight: nobody damaged the Admin');
   await look(phones[0], 'fight-8-arena-phone'); await look(phones[2], 'fight-8-arena-phone-landscape'); await look(h, 'fight-8-arena');
+  // the Admin's attacks: the floor laser (the big screen calls the jump), a shock wave and small admins
+  f.lasers.push({ id: 950, x0: 0.5, x1: WALL_X, warn: 2000, live: 400, t: 0, seen: new Set() });
+  await h.locator('.jump-cue.big').waitFor({ timeout: 4000 }); await h.screenshot({ path: `${OUT}/fight-8b-sweep.png` }); await phones[0].screenshot({ path: `${OUT}/fight-8b-sweep-phone.png` }); await phones[2].screenshot({ path: `${OUT}/fight-8b-sweep-landscape.png` });
+  await h.waitForTimeout(1000);
+  const right = Math.max(...[0, 1, 2, 3].map((i) => S(i).x));
+  f.waves.push({ x: WALL_X - 0.5, wait: 1500 }); f.minions.push({ id: 960, x: right + 3, hp: 99, max: 99 }, { id: 961, x: right + 4.3, hp: 99, max: 99 });
+  await h.waitForTimeout(700); await h.screenshot({ path: `${OUT}/fight-8c-wave.png` }); await phones[2].screenshot({ path: `${OUT}/fight-8c-wave-landscape.png` });
+  await phones[3].locator('.jump-cue').waitFor({ timeout: 5000 }); await phones[3].screenshot({ path: `${OUT}/fight-8c-cue-small.png` }); await look(phones[3], 'fight-8c-cue-small-after');
+  f.minions.length = 0; f.waves.length = 0; await h.waitForTimeout(1500);
   // the shield: everybody answers, the shield breaks
   f.boss.hp = Math.floor(f.boss.max * 0.69);
   for (const p of phones) await p.locator('.fight-panel.k-shield').waitFor({ timeout: 4000 });
@@ -211,7 +251,7 @@ if (!only || only === 'fight') {
   await look(h, 'fight-11-results', true); await look(phones[0], 'fight-11-results-phone', true); await look(phones[1], 'fight-11-results-phone-en', true);
   assert.match(await phones[0].locator('.fight-res .win').innerText(), /Vyhráli jste/);
   assert.ok(await phones[0].locator('.coins-earned').isVisible(), 'coins after a game');
-  ok('Homi Fight: setup, intro, running and jumping, a knockout and five answers back, three gates, the arena, a shield broken by answers, the portal, results and coins');
+  ok('Homi Fight: setup, a tutorial with a practice jump, intro, the hero running by itself, a tap to jump, the JUMP! cue, a knockout and three answers back, waiting at a gate, the arena with the laser, a wave and small admins, a shield broken by answers, the portal, results and coins');
   for (const p of [h, ...phones]) await p.context().close();
 }
 
