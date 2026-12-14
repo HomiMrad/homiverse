@@ -71,15 +71,20 @@ export async function migrate(db: Db) {
 
 /** Fills an empty database with the libraries. Existing content is never touched. */
 export async function seed(db: Db) {
-  if ((await db.query(`SELECT 1 FROM subjects LIMIT 1`)).rows.length) return;
   await db.tx(async (q) => {
     await subject(q, 'math', { cs: 'Matematika', en: 'Mathematics' }, buildLibrary());
     await subject(q, 'english', { cs: 'Angličtina', en: 'English' }, buildEnglish());
   });
 }
 
-/** Writes one subject with its topics, quizzes and questions. */
+/**
+ * Writes one subject with its topics, quizzes and questions, and does nothing if that subject is
+ * already there. Checking per subject rather than per database is what lets a new subject reach a
+ * server that has been running for weeks: the database is not empty, but it has no English in it.
+ * Anything a teacher wrote through the admin panel is left alone.
+ */
 async function subject(q: Queryable, slug: string, name: { cs: string; en: string }, lib: SeedTopic[]) {
+  if ((await q.query(`SELECT 1 FROM subjects WHERE slug = $1`, [slug])).rows.length) return;
   {
     const s = await q.query<{ id: number }>(`INSERT INTO subjects (slug, name) VALUES ($1, $2) RETURNING id`, [slug, JSON.stringify(name)]);
     for (const [i, t] of lib.entries()) {

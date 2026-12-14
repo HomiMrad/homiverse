@@ -5,7 +5,7 @@
 ## Performed
 
 - Types: `tsc --noEmit --noUnusedLocals` clean across server, web, shared and tests.
-- Unit and integration: 118 of 118 pass (111 before, 7 new in `tests/lang.test.ts`).
+- Unit and integration: 119 of 119 pass (111 before, 8 new in `tests/lang.test.ts`).
 - Languages: every dictionary is checked to cover the same keys, to invent none (the compiler names any key that is not real), to keep every `{placeholder}` that English has, and to leave no key that resolves to nothing through the fallback chain.
 - Translation questions: the answerable languages are derived from the options and checked to be at least twelve, to exclude English, and to include Czech, Slovak, Polish, Ukrainian, Russian, Vietnamese and German. Every question in the English subject is checked to have four different options, in every language it carries, and one correct answer.
 - Real Chrome: the whole suite again reports "no problems", now including the new settings page in Czech and English on desktop, tablet and phone, and the language switch through a select.
@@ -93,6 +93,8 @@
 44. The English word art on the home page inherited the maths colouring, where a `:nth-child` rule beat it on specificity and kept the text coral on yellow (3.29:1). It has its own `.word-art` style now.
 45. The language picker became a select, which at its natural width pushed the player's top bar past the edge of a phone screen. It is capped, and the row may shrink.
 46. The browser test read the whole page looking for Czech text in the English version. The picker names every language in its own language, so "Čeština" is supposed to appear; the check now leaves the picker out.
+
+47. Found on the live site right after deploying 2.2: the new English subject was missing, because the seed only filled a database that was completely empty and the running server already had maths in it. Seeding is now decided per subject, so a new subject reaches a server that has been running for weeks without touching what is already there. A test now seeds a maths-only database, checks English appears, and seeds again to check nothing is duplicated.
 
 ## Not tested
 

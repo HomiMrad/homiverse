@@ -85,3 +85,33 @@ test('every translation question has one right answer and four different words',
     }
   }
 });
+
+test('a new subject reaches a server that has been running for weeks, and seeding twice changes nothing', async () => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { openDb, migrate, seed } = await import('../server/db.ts');
+  const dir = await mkdtemp(join(tmpdir(), 'homi-seed-'));
+  const db = await openDb('', dir);
+  try {
+    await migrate(db);
+    // a database as it stood before English existed: maths only
+    await db.query(`INSERT INTO subjects (slug, name) VALUES ('math', $1)`, [JSON.stringify({ cs: 'Matematika', en: 'Mathematics' })]);
+    const before = (await db.query<{ n: string }>(`SELECT count(*) n FROM subjects`)).rows[0].n;
+    assert.equal(Number(before), 1);
+
+    await seed(db);
+    const slugs = (await db.query<{ slug: string }>(`SELECT slug FROM subjects ORDER BY id`)).rows.map((r) => r.slug);
+    assert.deepEqual(slugs, ['math', 'english'], 'English is added without re-adding maths');
+    const quizzes = Number((await db.query<{ n: string }>(`SELECT count(*) n FROM quizzes`)).rows[0].n);
+    assert.ok(quizzes > 0, 'the English quizzes landed');
+
+    await seed(db);
+    const again = (await db.query<{ slug: string }>(`SELECT slug FROM subjects`)).rows.map((r) => r.slug);
+    assert.deepEqual(again.sort(), ['english', 'math'], 'seeding twice adds nothing');
+    assert.equal(Number((await db.query<{ n: string }>(`SELECT count(*) n FROM quizzes`)).rows[0].n), quizzes, 'no duplicated quizzes');
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
