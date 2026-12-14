@@ -1,7 +1,14 @@
 import type { FightSettings } from './fight.ts';
-export type Lang = 'cs' | 'en';
-/** A text that exists in every supported language. */
-export type L = Record<Lang, string>;
+/** Every language the fonts can draw: Latin, Latin-Extended, Cyrillic and Vietnamese. */
+export type Lang =
+  | 'cs' | 'sk' | 'pl' | 'uk' | 'ru' | 'vi' | 'de' | 'hu' | 'ro' | 'hr' | 'sr' | 'bg' | 'sl'
+  | 'en' | 'es' | 'fr' | 'it' | 'pt' | 'nl' | 'sv' | 'no' | 'da' | 'fi' | 'tr' | 'et' | 'lv' | 'lt';
+/**
+ * A text in every language we hold it in. Czech and English always exist, because the
+ * whole library is written in both; any other language may be missing and then falls
+ * back: chosen language, then English, then Czech. A player never sees a blank.
+ */
+export type L = { cs: string; en: string } & Partial<Record<Lang, string>>;
 export type Difficulty = 'easy' | 'medium' | 'hard';
 /** matching / ordering are reserved: the database accepts them, the first release does not play them. */
 export type QuestionType = 'choice' | 'truefalse' | 'number';
@@ -16,6 +23,13 @@ export interface Avatar {
 
 export interface QuestionData {
   /** choice */ options?: L[]; correct?: number;
+  /**
+   * A translation question: the answer has to be in the player's own language, so every option
+   * is the same word in each language and `l()` picks the right one. The value is the language
+   * being translated FROM, and a player already playing in it cannot answer: the question would
+   * read "what is blue in English". They are offered another language for the game instead.
+   */
+  translate?: Lang;
   /** truefalse */ truth?: boolean;
   /** number */ answer?: number;
 }
@@ -62,7 +76,7 @@ export interface HostPlayer extends PublicPlayer {
 export interface Flag { key: 'fast' | 'duplicate' | 'reconnect' | 'spam'; count: number }
 
 export interface PublicQuestion {
-  type: QuestionType; text: L; options?: L[]; difficulty: Difficulty; special: boolean;
+  type: QuestionType; text: L; options?: L[]; difficulty: Difficulty; special: boolean; translate?: Lang;
 }
 export interface Reveal {
   correct: Answer; explanation: L; right: number; wrong: number; none: number; distribution: number[];
@@ -71,7 +85,9 @@ export interface TeamView { score: number; avgAccuracy: number | null; size: num
 
 export interface Snapshot {
   pin: string; phase: Phase; paused: boolean; hostAway: boolean; remainingMs: number | null; durationMs: number | null;
-  round: number; rounds: number; mode: ModeId; quiz: { title: L; grade: number; difficulty?: PracticeDifficulty }; settings: RoomSettings;
+  round: number; rounds: number; mode: ModeId;
+  /** Set when the quiz has translation questions: the language translated `from`, and the languages it can be answered in. */
+  quiz: { title: L; grade: number; difficulty?: PracticeDifficulty; translate?: { from: Lang; to: Lang[] } }; settings: RoomSettings;
   playerCount: number; players: PublicPlayer[]; question: PublicQuestion | null; reveal: Reveal | null;
   answeredCount: number; teams: TeamView[] | null; events: GameEvent[];
 }

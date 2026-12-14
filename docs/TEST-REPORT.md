@@ -1,8 +1,17 @@
-# HOMIverse 2.1 test report
+# HOMIverse 2.2 test report
 
-13 December 2026, 2.1: Homi Fight made simple (one button) and the Admin's recorded voice and battle music added. 12 December 2026, 2.0: Homi Fight added. Earlier the same day: ship sizes and quicker voting. 11 December 2026: after Among Sums, endless topics and the new avatar wardrobe were added (1.1: 10 December, the six games). Everything under "Performed" was really run on the delivered code. Everything not run is listed under "Not tested".
+14 December 2026, 2.2: 27 languages, a settings page, translation questions and the English subject. 13 December 2026, 2.1: Homi Fight made simple (one button) and the Admin's recorded voice and battle music added. 12 December 2026, 2.0: Homi Fight added. Earlier the same day: ship sizes and quicker voting. 11 December 2026: after Among Sums, endless topics and the new avatar wardrobe were added (1.1: 10 December, the six games). Everything under "Performed" was really run on the delivered code. Everything not run is listed under "Not tested".
 
 ## Performed
+
+- Types: `tsc --noEmit --noUnusedLocals` clean across server, web, shared and tests.
+- Unit and integration: 118 of 118 pass (111 before, 7 new in `tests/lang.test.ts`).
+- Languages: every dictionary is checked to cover the same keys, to invent none (the compiler names any key that is not real), to keep every `{placeholder}` that English has, and to leave no key that resolves to nothing through the fallback chain.
+- Translation questions: the answerable languages are derived from the options and checked to be at least twelve, to exclude English, and to include Czech, Slovak, Polish, Ukrainian, Russian, Vietnamese and German. Every question in the English subject is checked to have four different options, in every language it carries, and one correct answer.
+- Real Chrome: the whole suite again reports "no problems", now including the new settings page in Czech and English on desktop, tablet and phone, and the language switch through a select.
+- Phone width: no page is wider than a 390 px screen in Czech, English, Ukrainian, Vietnamese and Slovenian, checked separately after the picker was capped.
+- Accessibility: axe WCAG A and AA clean on the home, settings and play pages in Czech, English and Ukrainian.
+- Fonts: the installed Unbounded and Onest carry Latin, Latin-Extended, Cyrillic and Vietnamese, which is what limited the list to 27 languages. Checked by reading the shipped font files, not assumed.
 
 | Area | What was done | Result |
 | --- | --- | --- |
@@ -78,7 +87,19 @@
 39. A class that barely jumped lost within a minute on the run; now only the arena can be lost, and the next gate brings everybody back.
 40. The rules on the big screen took over the numbered style of the other games' rules and became unreadable; background lines crossed the rule cards.
 
+41. A duplicated wrong answer ("sleeped" twice) in the irregular verbs quiz, caught by the new content test. The helper that builds an English question now refuses a repeated option instead of shipping a three-choice question.
+42. The new settings page reused the class name `.settings`, which already belonged to the host's room-settings grid. It overrode that grid and pushed the host setup page to 580 px on a 390 px phone. The player's page is now `.page-settings`.
+43. The settings cards used a class `.card` that does not exist in this stylesheet, so they had no white background and their text sat on the yellow page, failing colour contrast. They use `.panel`, like every other white box.
+44. The English word art on the home page inherited the maths colouring, where a `:nth-child` rule beat it on specificity and kept the text coral on yellow (3.29:1). It has its own `.word-art` style now.
+45. The language picker became a select, which at its natural width pushed the player's top bar past the edge of a phone screen. It is capped, and the row may shrink.
+46. The browser test read the whole page looking for Czech text in the English version. The picker names every language in its own language, so "Čeština" is supposed to appear; the check now leaves the picker out.
+
 ## Not tested
+
+- The 19 languages that are listed but not translated. They fall back to English by design, which is tested, but no speaker has read them because there is nothing yet to read.
+- The six new dictionaries have not been read by a native speaker. The compiler and the tests can prove a string is present and keeps its placeholders; they cannot prove it is good Slovak.
+- Translation questions have never been played by a real class, only by the test suite.
+- The English quizzes have not been checked by an English teacher.
 
 - **Real phones and tablets.** iPhone, Android and Safari were not available. Test with two or three real phones before the first lesson.
 - **Real online deployment.** The Render blueprint was used to put the site online from GitHub, but no test was run against the live address; the results above come from this computer. The Dockerfile was not run, and the Windows start file was not run on Windows.

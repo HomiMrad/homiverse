@@ -12,6 +12,7 @@ import { Join } from './pages/Join.tsx';
 import { Legal } from './pages/Legal.tsx';
 import { LibraryPage } from './pages/Library.tsx';
 import { PlayerRoom } from './pages/PlayerRoom.tsx';
+import { Settings } from './pages/Settings.tsx';
 
 const Admin = lazy(() => import('./pages/Admin.tsx').then((m) => ({ default: m.Admin })));
 function Top() { const { pathname } = useLocation(); useEffect(() => { scrollTo(0, 0); }, [pathname]); return null; }
@@ -22,6 +23,6 @@ class Safe extends Component<{ children: ReactNode }, { bad: boolean }> { state 
 createRoot(document.getElementById('root')!).render(
   <I18nProvider><Safe><BrowserRouter><Top /><Suspense fallback={null}><Routes>
     <Route path="/" element={<Home />} /><Route path="/play" element={<Play />} /><Route path="/quizzes" element={<LibraryPage />} /><Route path="/host" element={<HostSetup />} /><Route path="/host/room" element={<HostRoom />} />
-    <Route path="/join" element={<Join key="j" />} /><Route path="/join/:pin" element={<Join key="p" />} /><Route path="/game" element={<PlayerRoom />} /><Route path="/admin" element={<Admin />} /><Route path="/privacy" element={<Legal doc="privacy" />} /><Route path="/terms" element={<Legal doc="terms" />} /><Route path="*" element={<NotFound />} />
+    <Route path="/join" element={<Join key="j" />} /><Route path="/join/:pin" element={<Join key="p" />} /><Route path="/game" element={<PlayerRoom />} /><Route path="/admin" element={<Admin />} /><Route path="/settings" element={<Settings />} /><Route path="/privacy" element={<Legal doc="privacy" />} /><Route path="/terms" element={<Legal doc="terms" />} /><Route path="*" element={<NotFound />} />
   </Routes></Suspense></BrowserRouter></Safe></I18nProvider>,
 );

@@ -377,3 +377,36 @@ dialog { border: 0; border-radius: 26px; padding: 0; width: min(94vw, 520px); ma
 .tut-host .fight-rules li { display: grid; background: #1E1242eb; color: #fff; padding: 10px 22px; font-size: inherit; }
 .fight-tut-host { gap: 14px; margin: 1.5vh auto; } .fight-tut-host h1 { font-size: clamp(2rem, 4.5vw, 3.4rem); }
 .tut-host .fight-rules li::before { content: none; }
+
+/* Language picker, settings page and translation questions.
+   27 languages need a select, not a row of buttons; on a phone it opens the system picker. */
+.lang-select { border: 0; background: none; min-height: 36px; min-width: 0; width: 100%; max-width: 132px; border-radius: 9px; padding: 0 4px; font: inherit; font-weight: 750; font-size: 0.88rem; color: var(--ink); cursor: pointer; text-overflow: ellipsis; }
+.lang { min-width: 0; flex: 0 1 auto; }
+/* A player's top bar is tight, and option names run from "Eesti" to "Українська": keep it narrow. */
+.phone-top .lang, .stage-top .lang { max-width: 96px; }
+.phone-top .lang-select, .stage-top .lang-select { max-width: 88px; font-size: 0.8rem; }
+.lang-select option { color: var(--ink); background: var(--paper); font-weight: 600; }
+.phone-top .lang-select, .stage-top .lang-select { color: #fff; }
+.prefs-more { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 700; color: var(--cobalt); }
+.page-settings { display: grid; gap: 18px; max-width: 620px; }
+.set-card { display: grid; gap: 10px; justify-items: start; }
+.set-card h2 { font-size: 1.1rem; }
+.page-settings .lang-select { max-width: 100%; min-height: 48px; padding: 0 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--paper); font-size: 1rem; }
+.lang-note { font-size: 0.9rem; font-weight: 700; color: var(--ink-2); }
+.lang-note.done { color: var(--teal-deep); }
+/* The bar names the language a player answers in, and changing it switches for this game only. */
+.tr-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 12px; border-radius: 12px; background: rgb(255 255 255 / 0.16); font-weight: 700; }
+.tr-bar .lang-select { border: 2px solid rgb(255 255 255 / 0.45); color: inherit; }
+.need-lang { display: grid; gap: 12px; justify-items: start; padding: 16px; border-radius: 16px; background: var(--paper); color: var(--ink); }
+.need-lang h2 { font-size: 1.15rem; }
+.need-lang .lang-select { min-height: 48px; max-width: 100%; padding: 0 12px; border: 2px solid var(--line); border-radius: 12px; }
+.need-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+/* Home page: one card per subject, so maths is a section rather than the whole page. */
+.subjects { display: grid; gap: 18px; }
+.subject-cards { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.subject-cards article { display: grid; gap: 10px; align-content: start; padding: 20px; border-radius: 18px; background: rgb(255 255 255 / 0.10); }
+.subject-cards article h3 { font-family: var(--display); font-size: 1.25rem; }
+.subject-cards .btn { justify-self: start; }
+.word-art { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; font: 900 1.05rem/1.1 var(--display); border-bottom: 10px solid var(--ink); padding-bottom: 14px; }
+.word-art span { color: var(--ink); }
+.word-art span:nth-child(2) { color: var(--cobalt-deep); }

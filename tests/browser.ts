@@ -27,15 +27,17 @@ const only = process.argv[2];
 if (!only || only === 'pages') {
   for (const lang of ['cs', 'en']) for (const [size, o] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['phone', PHONE], ['tablet', { viewport: { width: 820, height: 1180 } }]] as const) {
     if (lang === 'en' && size === 'tablet') continue;
-    for (const [name, path] of [['home', '/'], ['play', '/play'], ['library', '/quizzes?grade=6'], ['setup', '/host?quiz=30&mode=treasure'], ['choose', '/host'], ['join', '/join'], ['privacy', '/privacy'], ['terms', '/terms'], ['admin-login', '/admin'], ['404', '/nic']]) {
+    for (const [name, path] of [['home', '/'], ['play', '/play'], ['library', '/quizzes?grade=6'], ['setup', '/host?quiz=30&mode=treasure'], ['choose', '/host'], ['join', '/join'], ['settings', '/settings'], ['privacy', '/privacy'], ['terms', '/terms'], ['admin-login', '/admin'], ['404', '/nic']]) {
       const p = await open(path, o, lang); await p.waitForLoadState('networkidle'); await look(p, `page-${name}-${lang}-${size}`, true);
-      const body = await p.locator('body').innerText(); if (lang === 'en' && /[ěščřžýůďťň]/i.test(body)) problems.push(`${name}: Czech text in the English version: ${body.match(/\S*[ěščřžýůďťň]\S*/i)}`); await p.context().close();
+      // the language picker names every language in its own language, so it is left out of this check
+      const body = await p.evaluate(() => { const c = document.body.cloneNode(true) as HTMLElement; c.querySelectorAll('.lang, select').forEach((x) => x.remove()); return c.innerText; });
+      if (lang === 'en' && /[ěščřžýůďťň]/i.test(body)) problems.push(`${name}: Czech text in the English version: ${body.match(/\S*[ěščřžýůďťň]\S*/i)}`); await p.context().close();
     }
   }
   ok('all pages in Czech and English on desktop, tablet and phone');
   const p = await open('/', { viewport: { width: 1280, height: 800 } }); await p.getByRole('button', { name: '−1', exact: true }).click(); await p.getByText('Vedle.').waitFor(); await p.getByRole('button', { name: '2', exact: true }).click(); await p.getByText('Přesně tam!').waitFor(); ok('number line on the home page');
-  await p.getByRole('button', { name: 'English' }).click(); await p.getByRole('heading', { name: 'Maths the whole class plays' }).waitFor(); await p.reload(); await p.getByRole('heading', { name: 'Maths the whole class plays' }).waitFor(); assert.equal(await p.evaluate(() => document.documentElement.lang), 'en'); ok('language switch, remembered after reload');
-  await p.goto(srv.base + '/quizzes'); await p.getByRole('button', { name: 'Grade 6' }).click(); await p.getByLabel('Difficulty').selectOption('hard'); await p.getByText('Quizzes found: 10').waitFor(); await p.getByLabel('Topic').selectOption({ label: 'The number line' }); await p.getByText('Quizzes found: 1', { exact: true }).waitFor(); ok('library filters'); await p.context().close();
+  await p.locator('.top-tools select.lang-select').selectOption('en'); await p.getByRole('heading', { name: 'Maths the whole class plays' }).waitFor(); await p.reload(); await p.getByRole('heading', { name: 'Maths the whole class plays' }).waitFor(); assert.equal(await p.evaluate(() => document.documentElement.lang), 'en'); ok('language switch, remembered after reload');
+  await p.goto(srv.base + '/quizzes'); await p.getByRole('button', { name: 'Grade 6' }).click(); await p.getByLabel('Subject').selectOption({ label: 'Mathematics' }); await p.getByLabel('Difficulty').selectOption('hard'); await p.getByText('Quizzes found: 10').waitFor(); await p.getByLabel('Topic').selectOption({ label: 'The number line' }); await p.getByText('Quizzes found: 1', { exact: true }).waitFor(); ok('library filters'); await p.context().close();
 }
 
 const names = ['Liška Ema', 'Kuba', 'Štěpán 7', 'Zuzka'];

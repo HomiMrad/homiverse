@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHAT_COUNT, REVEAL_OK_MS, REVEAL_WRONG_MS } from '../../../shared/modes.ts';
-import type { Answer, PlayerSnapshot } from '../../../shared/types.ts';
+import type { Answer, Lang, PlayerSnapshot } from '../../../shared/types.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { AvatarEditor } from '../components/AvatarEditor.tsx';
 import { Icon, UNIT_ICON } from '../components/Creatures.tsx';
-import { Confirm, ErrorNote, LangSwitch, Logo, MathText, Modal, Prefs, Timer } from '../components/ui.tsx';
+import { Confirm, ErrorNote, LangPicker, LangSwitch, Logo, MathText, Modal, Prefs, Timer } from '../components/ui.tsx';
 import { useI18n } from '../i18n/index.tsx';
+import { LANGS, langName } from '../../../shared/langs.ts';
 import type { Key } from '../i18n/cs.ts';
 import { play, seat, send, useCountdown, useRoom, useWakeLock } from '../lib.ts';
 import { Backdrop, Moved, MyStatus, teamKey, Unit } from '../scenes/Scenes.tsx';
@@ -27,12 +28,50 @@ export function Keypad({ send: go, busy }: { send(n: number): void; busy: boolea
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.target as Element).closest?.('dialog,input')) return; if (/^\d$/.test(e.key)) key(e.key); else if (e.key === '-' || e.key === '−') key('-'); else if (e.key === ',' || e.key === '.') key('.'); else if (e.key === 'Backspace') key('<'); else if (e.key === 'Enter') { e.preventDefault(); enter(); } }; document.addEventListener('keydown', f); return () => document.removeEventListener('keydown', f); });
   return <div className="keypad"><output aria-label={t('q.yourNumber')} aria-live="polite">{v.replace('-', '−') || ' '}</output><div>{['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => <button key={k} type="button" onClick={() => key(k)}>{k}</button>)}<button type="button" className="fn" aria-label={t('q.sign')} onClick={() => key('-')}>+/−</button><button type="button" onClick={() => key('0')}>0</button><button type="button" className="fn" aria-label={t('q.comma')} onClick={() => key('.')}>{sep}</button></div><div className="keypad-go"><button type="button" className="btn ghost" aria-label={t('q.erase')} onClick={() => key('<')}>⌫</button><button type="button" className="btn primary big" disabled={!ok || busy} onClick={enter}>{t('q.send')}</button></div></div>;
 }
+/**
+ * Which languages this translation question can be answered in: the ones every option carries a
+ * word for, minus the language being translated from. Derived from the options rather than stored,
+ * so adding a word list to a question widens the choice by itself.
+ */
+function targetsOf(q: { translate?: Lang; options?: { [k: string]: string }[] }): Lang[] {
+  if (!q.translate || !q.options?.length) return [];
+  const sets = q.options.map((o) => Object.keys(o));
+  return LANGS.map((x) => x.id).filter((id) => id !== q.translate && sets.every((keys) => keys.includes(id)));
+}
+
+/**
+ * A translation question wants the word in the player's own language, so the bar names that
+ * language and doubles as the shortcut: changing it switches the language for this game only,
+ * for a player who would rather answer in another one. The saved setting is left alone.
+ */
+function TranslateBar({ targets }: { targets: Lang[] }) {
+  const { t, lang, setPlayLang } = useI18n();
+  return <div className="tr-bar"><span>{t('lng.translateTo')}</span><LangPicker value={lang} onPick={setPlayLang} label={t('lng.needPick')} only={targets} /></div>;
+}
+
+/**
+ * Asking an English-speaking player what "blue" is in English has no answer, so instead of
+ * letting them lose the round they choose a language to translate into, for this game only.
+ */
+function NeedLanguage({ targets }: { targets: Lang[] }) {
+  const { t, setPlayLang } = useI18n();
+  const [pick, set] = useState<Lang>(() => targets.find((id) => LANGS.find((x) => x.id === id)?.full) ?? targets[0]);
+  return <div className="need-lang">
+    <h2>{t('lng.needHead')}</h2>
+    <p>{t('lng.needWhy')}</p>
+    <LangPicker value={pick} onPick={set} label={t('lng.needPick')} only={targets} />
+    <button type="button" className="btn primary big" onClick={() => setPlayLang(pick)}>{t('lng.needPick')}: {langName(pick)}</button>
+  </div>;
+}
+
 function Question({ s, secs, part }: P & { secs: number; part: number }) {
-  const { t, l } = useI18n(), q = s.question!, [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), me = s.me;
+  const { t, l, lang } = useI18n(), q = s.question!, [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), me = s.me;
+  const targets = targetsOf(q), stuck = q.translate !== undefined && !targets.includes(lang);
   const go = async (answer: Answer) => { if (busy) return; setBusy(true); const r = await send('player:answer', { round: s.round, answer }); if (!r.ok) { setBusy(false); if (r.error !== 'already_answered') setError(r.error); } };
   if (me.answered) return <div className="wait"><h1>{t(me.answer === null ? 'lob.in' : 'pg.sent')}</h1><p>{t(me.answer === null ? 'pg.late' : 'pg.sentHint')}</p><MyStatus s={s} /></div>;
   return <div className="pq"><div className="qv-top"><div><p className="q-no">{t('q.of', { n: s.round, m: s.rounds })}</p><Badges s={s} /></div><Timer secs={secs} part={part} label={t('q.timeLeft')} /></div><h1 className="q-text"><MathText>{l(q.text)}</MathText></h1>{q.special && <p className="q-hint">{t(`specialHint.${s.mode}`)}</p>}
-    {q.type === 'number' ? <Keypad send={go} busy={busy || s.paused} /> : <div className={`opts n${q.type === 'choice' ? 4 : 2}`}>{q.type === 'choice' ? q.options!.map((o, i) => <button key={i} type="button" className={`opt o${i}`} disabled={busy || s.paused} onClick={() => go(i)}><i aria-hidden>{LETTERS[i]}</i><MathText>{l(o)}</MathText></button>) : [true, false].map((v, i) => <button key={i} type="button" className={`opt o${i}`} disabled={busy || s.paused} onClick={() => go(v)}>{t(v ? 'q.true' : 'q.false')}</button>)}</div>}<ErrorNote code={error} /></div>;
+    {q.translate && !stuck && <TranslateBar targets={targets} />}
+    {stuck ? <NeedLanguage targets={targets} /> : q.type === 'number' ? <Keypad send={go} busy={busy || s.paused} /> : <div className={`opts n${q.type === 'choice' ? 4 : 2}`}>{q.type === 'choice' ? q.options!.map((o, i) => <button key={i} type="button" className={`opt o${i}`} disabled={busy || s.paused} onClick={() => go(i)}><i aria-hidden>{LETTERS[i]}</i><MathText>{l(o)}</MathText></button>) : [true, false].map((v, i) => <button key={i} type="button" className={`opt o${i}`} disabled={busy || s.paused} onClick={() => go(v)}>{t(v ? 'q.true' : 'q.false')}</button>)}</div>}<ErrorNote code={error} /></div>;
 }
 /** Each phone keeps its own result on screen: a moment when right, longer when wrong so the correct answer can be read. */
 function Reveal({ s }: P) {
@@ -49,10 +88,28 @@ function Reveal({ s }: P) {
     {g !== 0 && <p className={`gain ${g < 0 ? 'loss' : ''}`}><Icon id={UNIT_ICON[s.mode]} size={30} /><b>{t(g > 0 ? 'pg.gain' : 'pg.loss', { n: num(Math.abs(g)) })}</b> {t(`unit.${s.mode}`)}</p>}
     {s.me.outcome && <p className="outcome">{event('ev', s.me.outcome, s.mode)}</p>}<p className="rank-line">{t('pg.rank', { n: s.me.rank })} <Moved n={s.me.moved} /></p>{s.reveal && l(s.reveal.explanation) && <p className="explain"><MathText>{l(s.reveal.explanation)}</MathText></p>}</div>;
 }
+/**
+ * The quiz translates out of this player's own language, so the first question would be
+ * unanswerable. Better to settle it in the waiting room than to lose a round finding out.
+ */
+function LobbyLanguage({ targets }: { targets: Lang[] }) {
+  const { t, setPlayLang } = useI18n(), [done, setDone] = useState(false);
+  const [pick, set] = useState<Lang>(() => targets.find((id) => LANGS.find((x) => x.id === id)?.full) ?? targets[0]);
+  if (done || targets.length === 0) return null;
+  return <section className="panel need-lang">
+    <p>{t('lng.lobbyAsk')}</p>
+    <LangPicker value={pick} onPick={set} label={t('lng.needPick')} only={targets} />
+    <div className="need-row">
+      <button type="button" className="btn primary" onClick={() => { setPlayLang(pick); setDone(true); }}>{langName(pick)}</button>
+      <button type="button" className="btn ghost small" onClick={() => setDone(true)}>{t('lng.lobbySkip')}</button>
+    </div>
+  </section>;
+}
+
 function Lobby({ s, chat }: P & { chat: { id: number; nick: string; msg: number; playerId: string }[] }) {
-  const { t } = useI18n(), [edit, setEdit] = useState(false), [a, setA] = useState(s.me.avatar), [error, setError] = useState<string | null>(null), [cool, setCool] = useState(false);
+  const { t, lang } = useI18n(), [edit, setEdit] = useState(false), [a, setA] = useState(s.me.avatar), [error, setError] = useState<string | null>(null), [cool, setCool] = useState(false);
   const say = async (msg: number) => { setCool(true); setTimeout(() => setCool(false), 1100); const r = await send('player:chat', { msg }); setError(r.ok ? null : r.error); };
-  return <div className="plobby"><section className="me-card"><Avatar a={s.me.avatar} size={150} className="bob" /><h1>{s.me.nick}</h1><p>{t('lob.wait')}</p>{s.me.team !== null && <p className={`team-tag t${s.me.team}`}>{t('lob.yourTeam', { team: t(teamKey(s.mode, s.me.team)) })}</p>}<p className="small-info">{t(`mode.${s.mode}`)}, {t('room.pin')} {s.pin}</p><button type="button" className="btn small" onClick={() => { setA(s.me.avatar); setEdit(true); }}>{t('av.edit')}</button></section>
+  return <div className="plobby">{s.quiz.translate && !s.quiz.translate.to.includes(lang) && <LobbyLanguage targets={s.quiz.translate.to} />}<section className="me-card"><Avatar a={s.me.avatar} size={150} className="bob" /><h1>{s.me.nick}</h1><p>{t('lob.wait')}</p>{s.me.team !== null && <p className={`team-tag t${s.me.team}`}>{t('lob.yourTeam', { team: t(teamKey(s.mode, s.me.team)) })}</p>}<p className="small-info">{t(`mode.${s.mode}`)}, {t('room.pin')} {s.pin}</p><button type="button" className="btn small" onClick={() => { setA(s.me.avatar); setEdit(true); }}>{t('av.edit')}</button></section>
     {s.settings.chat && <section className="chat"><h2>{t('lob.chat')}</h2><ul className="chat-log" aria-live="polite">{chat.slice(-5).map((m) => <li key={m.id} className={m.playerId === s.me.id ? 'mine' : ''}><b>{m.nick}</b> {t(`chat.${m.msg}` as Key)}</li>)}</ul><div className="chat-btns">{Array.from({ length: CHAT_COUNT }, (_, i) => <button key={i} type="button" disabled={cool} onClick={() => say(i)}>{t(`chat.${i}` as Key)}</button>)}</div><ErrorNote code={error} /></section>}
     <section><h2>{t('room.players')} <span className="num-pill">{s.playerCount}</span></h2><ul className="crowd small">{s.players.map((p) => <li key={p.id} className={p.connected ? '' : 'off'}><Avatar a={p.avatar} size="100%" /><b>{p.nick}</b></li>)}</ul></section>
     {edit && <Modal wide title={t('av.title')} onClose={() => setEdit(false)}><AvatarEditor a={a} set={setA} /><div className="row end"><button type="button" className="btn primary" onClick={async () => { await send('player:avatar', { avatar: a }); setEdit(false); }}>{t('ui.save')}</button></div></Modal>}</div>;

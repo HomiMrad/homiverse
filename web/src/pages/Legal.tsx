@@ -34,6 +34,6 @@ const TERMS: Record<'cs' | 'en', Doc> = {
     ['Availability', ['The service is provided as it is. Maintenance or an outage can interrupt a running game.']]] },
 };
 export function Legal({ doc }: { doc: 'privacy' | 'terms' }) {
-  const { lang } = useI18n(), d = (doc === 'privacy' ? PRIVACY : TERMS)[lang], i = useApi<{ operator: string | null; contact: string | null }>('/info').data, cs = lang === 'cs';
+  const { lang } = useI18n(), d = (doc === 'privacy' ? PRIVACY : TERMS)[lang === 'cs' ? 'cs' : 'en'], i = useApi<{ operator: string | null; contact: string | null }>('/info').data, cs = lang === 'cs';
   return <Page className="narrow legal"><h1>{d.title}</h1><p>{d.intro}</p>{d.parts.map(([h, ps]) => <section key={h}><h2>{h}</h2>{ps.map((p) => <p key={p}>{p}</p>)}</section>)}<section><h2>{cs ? 'Provozovatel' : 'Operator'}</h2><p>{i?.operator ?? (cs ? 'Provozovatel zatím nebyl doplněn.' : 'The operator has not been filled in yet.')}</p>{i?.contact && <p>{i.contact}</p>}</section></Page>;
 }

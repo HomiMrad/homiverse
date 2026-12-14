@@ -5,7 +5,6 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Lang } from '../shared/types.ts';
 import { buildLibrary } from '../server/seed/library.ts';
 import type { SeedQuestion } from '../server/seed/kit.ts';
 
@@ -17,7 +16,7 @@ class Fr {
   eq(o: Fr) { return this.n === o.n && this.d === o.d; } lt(o: Fr) { return this.n * o.d < o.n * this.d; } num() { return Number(this.n) / Number(this.d); }
 }
 function gcd(a: bigint, b: bigint): bigint { return b ? gcd(b, a % b) : a; }
-const plain = (s: string, l: Lang) => {
+const plain = (s: string, l: Written) => {
   s = s.replace(/−/g, '-').replace(/[·×]/g, '*').replace(/÷/g, '/');
   return l === 'cs' ? s.replace(/(\d) (?=\d)/g, '$1').replace(/(\d),(?=\d)/g, '$1.').replace(/ : /g, ' / ') : s.replace(/(\d),(?=\d{3})/g, '$1');
 };
@@ -68,12 +67,14 @@ const NAMES: Record<string, string> = { milimetry: 'mm', centimetry: 'cm', decim
 
 const X = [2, 3, -5, 7, 11].map((n) => new Fr(BigInt(n), 1n));
 /** Two expressions are equal if they agree at more points than their degree. */
+/** The library is authored in Czech and English; the other languages fall back to them. */
+type Written = 'cs' | 'en';
 const sameExpr = (a: string, b: string) => X.every((x) => solve(a, { x }).eq(solve(b, { x })));
 
-function value(q: SeedQuestion, l: Lang): string { return q.type === 'number' ? String(q.data.answer) : plain(q.data.options![q.data.correct!][l], l); }
+function value(q: SeedQuestion, l: Written): string { return q.type === 'number' ? String(q.data.answer) : plain(q.data.options![q.data.correct!][l], l); }
 
 /** Returns true when the stored answer is right. Unknown kinds fail, so nothing is skipped silently. */
-function check(q: SeedQuestion, l: Lang): boolean {
+function check(q: SeedQuestion, l: Written): boolean {
   const s = plain(q.text[l], l), n = nums(s.replace(/\{(-?\d+)\/(\d+)\}/g, '$1 $2').replace(/ \/ /g, ' '));
   const onlyOne = (good: (o: string) => boolean) => q.data.options!.every((o, i) => good(plain(o[l], l)) === (i === q.data.correct));
   const numeric = (v: number) => (q.type === 'number' ? close(v, q.data.answer!) : onlyOne((o) => close(solve(o).num(), v)));
@@ -137,7 +138,7 @@ test('every answer is correct in Czech and in English, and no wrong option is al
 });
 test('both languages contain the same numbers and signs', () => {
   for (const { q } of all) {
-    const f = (l: Lang) => nums(plain(q.text[l], l).replace(/\{(-?\d+)\/(\d+)\}/g, '$1 $2')).filter((x) => q.tag !== 'fact').join();
+    const f = (l: Written) => nums(plain(q.text[l], l).replace(/\{(-?\d+)\/(\d+)\}/g, '$1 $2')).filter((x) => q.tag !== 'fact').join();
     assert.equal(f('cs'), f('en'), q.text.cs);
   }
 });

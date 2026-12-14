@@ -1,5 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { cleanAvatar } from '../../shared/avatar.ts';
+import { LANG_IDS } from '../../shared/langs.ts';
 import { CHAT_COUNT, isSpecial, MAX_PLAYERS, REVEAL_WRONG_MS } from '../../shared/modes.ts';
 import { MIN_PLAYERS, SUMS_DEFAULTS } from '../../shared/sums.ts';
 import type { Ack, Answer, ChatMessage, Difficulty, PracticeDifficulty, GameEvent, HostPlayer, HostSnapshot, ModeId, Phase, PlayerSnapshot, PublicPlayer, Question, RoomSettings, Snapshot } from '../../shared/types.ts';
@@ -53,6 +54,17 @@ export class Room implements G {
     this.impl = MODE_IMPL[init.mode];
   }
   get rounds() { return this.questions.length; }
+  /**
+   * The translation side of this quiz, so the waiting room can settle a player's language before
+   * the first question. `to` holds only languages every option of every translation question has a
+   * word for; offering any other would fall back to English and ask for "blue" in English.
+   */
+  get translate() {
+    const qs = this.questions.filter((q) => q.data.translate), from = qs[0]?.data.translate;
+    if (!from) return undefined;
+    const sets = qs.flatMap((q) => (q.data.options ?? []).map((o) => Object.keys(o)));
+    return { from, to: LANG_IDS.filter((id) => id !== from && sets.every((keys) => keys.includes(id))) };
+  }
   get question() { return this.round ? this.questions[this.round - 1] : null; }
   get teamPlay() { return this.settings.teams; }
   rand() { return randomInt(2 ** 32) / 2 ** 32; }
@@ -335,9 +347,9 @@ export class Room implements G {
     return {
       pin: this.pin, phase: this.phase, paused: this.paused, hostAway: !this.hostSocket,
       remainingMs: this.duration ? (this.paused ? this.left : Math.max(0, this.endsAt - Date.now())) : null, durationMs: this.duration || null,
-      round: this.round, rounds: this.rounds, mode: this.mode, quiz: { title: this.quiz.title, grade: this.quiz.grade, difficulty: this.quiz.difficulty }, settings: this.settings,
+      round: this.round, rounds: this.rounds, mode: this.mode, quiz: { title: this.quiz.title, grade: this.quiz.grade, difficulty: this.quiz.difficulty, translate: this.translate }, settings: this.settings,
       playerCount: this.players.length, players: rank.map(({ p, score }, i) => this.pub(p, score, i + 1)),
-      question: showQ ? { type: q.type, text: q.text, options: q.data.options, difficulty: q.difficulty, special: isSpecial(this.round) } : null,
+      question: showQ ? { type: q.type, text: q.text, options: q.data.options, difficulty: q.difficulty, special: isSpecial(this.round), translate: q.data.translate } : null,
       reveal: h && q ? { correct: (q.type === 'choice' ? q.data.correct : q.type === 'truefalse' ? q.data.truth : q.data.answer)!, explanation: q.explanation, right: h.right, wrong: h.wrong, none: h.none, distribution: h.distribution } : null,
       answeredCount: this.players.filter((p) => p.connected && p.answered).length,
       teams: this.teamPlay ? ([0, 1] as const).map((t) => {

@@ -68,6 +68,36 @@ Every game is played the same way: a question, an answer, and straight on to the
 
 In teams, team totals are scaled to the bigger team, so a team of three can beat a team of four.
 
+## Languages
+
+A player picks a language in **Settings** (the link under the sound button, or `/settings`). The list holds
+27 languages: every one the fonts can draw, which is Latin, Latin-Extended, Cyrillic and Vietnamese. Greek,
+Arabic, Hebrew and the CJK languages would need a second font and are not offered.
+
+Eight of them are translated for everything a player sees on a phone: Czech, English, Slovak, Polish,
+Ukrainian, Vietnamese, German and Russian. The rest are listed and fall back to English, and the settings
+page says so rather than pretending. Czech and English are built into the app; every other language is a
+separate file fetched only when somebody picks it, so a phone downloads one dictionary, not 27.
+
+Adding a language: add it to `shared/langs.ts`, drop a `web/src/i18n/dict/<id>.ts` next to the others
+(`Partial<Record<Key, string>>`, so TypeScript names any key you invent), and set `full: true` once the
+player screens are done. `tests/lang.test.ts` checks that every dictionary covers the same keys and keeps
+every `{placeholder}`, because a lost `{n}` would print `{n}` at a child.
+
+## Subjects: maths and English
+
+The library holds two subjects, each with its own section on the home page and its own filter in the
+quiz list. English starts at grade 6 with six quizzes: colours, two conversation quizzes, past simple
+(regular and irregular) and the past participle.
+
+**Translation questions** are the one kind that differs per player. The question shows an English word and
+the four options are that word in each language, so a Czech player picks from Czech words and a Ukrainian
+player from Ukrainian ones, with the same correct answer for everybody. A question can only be answered in
+a language all four of its options carry a word for; the room works that set out and the phone offers only
+those. A player whose own language is English cannot answer "what is blue in English", so they are asked
+in the waiting room, and again on the question itself, to pick a language for this game. That choice lasts
+for the game and never overwrites what they saved in Settings.
+
 ## Avatars and coins
 
 Players pick a character, colour, hair, hat, glasses, clothes, an item, a pet, a ride for the ship (hoverboard, saucer, rocket…), a trail and a background. Most items are free. Some cost coins, which players earn by playing (10 for taking part, 3 per right answer, 20 for a top-three place or a win in Among Sums or Homi Fight). Coins are saved in the browser only: nothing is stored on the server and nothing can be bought with money.

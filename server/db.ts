@@ -1,5 +1,7 @@
 import { mkdirSync } from 'node:fs';
+import { buildEnglish } from './seed/english.ts';
 import { buildLibrary } from './seed/library.ts';
+import type { SeedTopic } from './seed/kit.ts';
 
 export interface Queryable { query<T = any>(sql: string, params?: unknown[]): Promise<{ rows: T[] }> }
 export interface Db extends Queryable { tx<T>(fn: (q: Queryable) => Promise<T>): Promise<T>; close(): Promise<void>; kind: string }
@@ -67,12 +69,19 @@ export async function migrate(db: Db) {
   }
 }
 
-/** Fills an empty database with the mathematics library. Existing content is never touched. */
+/** Fills an empty database with the libraries. Existing content is never touched. */
 export async function seed(db: Db) {
   if ((await db.query(`SELECT 1 FROM subjects LIMIT 1`)).rows.length) return;
-  const lib = buildLibrary();
   await db.tx(async (q) => {
-    const s = await q.query<{ id: number }>(`INSERT INTO subjects (slug, name) VALUES ('math', $1) RETURNING id`, [JSON.stringify({ cs: 'Matematika', en: 'Mathematics' })]);
+    await subject(q, 'math', { cs: 'Matematika', en: 'Mathematics' }, buildLibrary());
+    await subject(q, 'english', { cs: 'Angličtina', en: 'English' }, buildEnglish());
+  });
+}
+
+/** Writes one subject with its topics, quizzes and questions. */
+async function subject(q: Queryable, slug: string, name: { cs: string; en: string }, lib: SeedTopic[]) {
+  {
+    const s = await q.query<{ id: number }>(`INSERT INTO subjects (slug, name) VALUES ($1, $2) RETURNING id`, [slug, JSON.stringify(name)]);
     for (const [i, t] of lib.entries()) {
       const topic = (await q.query<{ id: number }>(`INSERT INTO topics (subject_id, grade, name, sort) VALUES ($1,$2,$3,$4) RETURNING id`, [s.rows[0].id, t.grade, JSON.stringify(t.name), i])).rows[0].id;
       for (const z of t.quizzes) {
@@ -84,5 +93,5 @@ export async function seed(db: Db) {
           [quiz, topic, JSON.stringify(z.questions.map((x, p) => ({ ...x, p })))]);
       }
     }
-  });
+  }
 }

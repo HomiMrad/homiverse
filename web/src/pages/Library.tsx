@@ -25,6 +25,9 @@ export function QuizList({ lib, f, set, onPick }: { lib: Lib; f: Filter; set(f: 
 }
 export function LibraryPage() {
   const { t } = useI18n(), { data, error, reload } = useApi<Lib>('/library'), [sp, setSp] = useSearchParams();
-  const n = (k: string) => Number(sp.get(k)) || 0, f: Filter = { subject: n('subject'), grade: n('grade'), topic: n('topic'), diff: sp.get('diff') ?? '', q: sp.get('q') ?? '' };
+  const n = (k: string) => Number(sp.get(k)) || 0;
+  // ?subject= takes an id or a slug, so a link can say subject=english without knowing its number
+  const sub = sp.get('subject') ?? '';
+  const f: Filter = { subject: Number(sub) || data?.subjects.find((x) => x.slug === sub)?.id || 0, grade: n('grade'), topic: n('topic'), diff: sp.get('diff') ?? '', q: sp.get('q') ?? '' };
   return <Page><h1>{t('lib.title')}</h1>{data ? <QuizList lib={data} f={f} set={(x) => setSp(Object.fromEntries(Object.entries(x).filter(([, v]) => v).map(([k, v]) => [k, String(v)])), { replace: true })} /> : <Load error={error} retry={reload} />}</Page>;
 }

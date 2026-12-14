@@ -38,7 +38,13 @@ export function Home() {
     <NumberPlanet />
     <section className="band worlds"><h2>{t('home.modesTitle')}</h2><div className="worlds-list">{MODES.map((m) => <Link key={m.id} to={`/host?mode=${m.id}`} className={`world w-${m.id}`}><ModeArt mode={m.id} /><div><h3>{t(`mode.${m.id}`)}</h3><p className="sub">{t(`modeSub.${m.id}`)}</p><p>{t(`modeText.${m.id}`)}</p><span className="pill">{ENGINE_MODES.includes(m.id) ? t('host.minPlayers', { n: 3 }) : t(m.team ? 'host.team' : 'host.solo')}</span></div></Link>)}</div></section>
     <section className="band how"><h2>{t('home.howTitle')}</h2><ol>{(['home.how1', 'home.how2', 'home.how3'] as const).map((k) => <li key={k}>{t(k)}</li>)}</ol></section>
-    <section className="band maths"><div><h2>{t('home.mathTitle')}</h2><p>{t('home.mathText')}</p><Link className="btn dark" to="/quizzes?grade=6">{t('home.mathBtn')}</Link></div><p className="maths-art" aria-hidden><span>−7</span><span>−3</span><span>0</span><span>+4</span></p></section>
+    <section className="band subjects">
+      <h2>{t('home.subjectsTitle')}</h2>
+      <div className="subject-cards">
+        <article><h3>{t('home.mathTitle')}</h3><p>{t('home.mathText')}</p><Link className="btn dark" to="/quizzes?subject=math&grade=6">{t('home.mathBtn')}</Link><p className="maths-art" aria-hidden><span>−7</span><span>−3</span><span>0</span><span>+4</span></p></article>
+        <article><h3>{t('home.engTitle')}</h3><p>{t('home.engText')}</p><Link className="btn dark" to="/quizzes?subject=english&grade=6">{t('home.engBtn')}</Link><p className="word-art" aria-hidden><span>blue</span><span>modrá</span><span>синій</span><span>xanh</span></p></article>
+      </div>
+    </section>
   </Page>;
 }
 export function Play() {
