@@ -1,8 +1,10 @@
-# HOMIverse 2.2 test report
+# HOMIverse 2.3 test report
 
 14 December 2026, 2.2: 27 languages, a settings page, translation questions and the English subject. 13 December 2026, 2.1: Homi Fight made simple (one button) and the Admin's recorded voice and battle music added. 12 December 2026, 2.0: Homi Fight added. Earlier the same day: ship sizes and quicker voting. 11 December 2026: after Among Sums, endless topics and the new avatar wardrobe were added (1.1: 10 December, the six games). Everything under "Performed" was really run on the delivered code. Everything not run is listed under "Not tested".
 
 ## Performed
+
+- 2.3: German grade 6 (9 quizzes, 72 questions, 2 new tests) and physics for grades 6 to 12 (14 quizzes, 112 questions). Type check clean; 122/122 unit and integration tests (3 new for physics, the seeding test now expects maths, English and physics); full real-Chrome suite "no problems"; no page wider than a 390 px phone in cs, en, uk, vi, sl including the grade-12 physics list.
 
 - Types: `tsc --noEmit --noUnusedLocals` clean across server, web, shared and tests.
 - Unit and integration: 119 of 119 pass (111 before, 8 new in `tests/lang.test.ts`).
@@ -97,6 +99,10 @@
 47. Found on the live site right after deploying 2.2: the new English subject was missing, because the seed only filled a database that was completely empty and the running server already had maths in it. Seeding is now decided per subject, so a new subject reaches a server that has been running for weeks without touching what is already there. A test now seeds a maths-only database, checks English appears, and seeds again to check nothing is duplicated.
 
 ## Not tested
+
+- 2.3 German: the 72 questions follow the Beste Freunde A1.1 table of contents, but no German teacher has checked them against the book.
+
+- 2.3 physics: the 112 questions were checked by tests for shape, decimals and 26 recomputed answers, but not read by a physics teacher. Grades 10 to 12 follow a general secondary-school order, not one specific school's plan.
 
 - The 19 languages that are listed but not translated. They fall back to English by design, which is tested, but no speaker has read them because there is nothing yet to read.
 - The six new dictionaries have not been read by a native speaker. The compiler and the tests can prove a string is present and keeps its placeholders; they cannot prove it is good Slovak.

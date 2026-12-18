@@ -1,5 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { buildEnglish } from './seed/english.ts';
+import { buildPhysics } from './seed/physics.ts';
+import { buildGerman } from './seed/german.ts';
 import { buildLibrary } from './seed/library.ts';
 import type { SeedTopic } from './seed/kit.ts';
 
@@ -74,6 +76,8 @@ export async function seed(db: Db) {
   await db.tx(async (q) => {
     await subject(q, 'math', { cs: 'Matematika', en: 'Mathematics' }, buildLibrary());
     await subject(q, 'english', { cs: 'Angličtina', en: 'English' }, buildEnglish());
+    await subject(q, 'physics', { cs: 'Fyzika', en: 'Physics' }, buildPhysics());
+    await subject(q, 'german', { cs: 'Němčina', en: 'German' }, buildGerman());
   });
 }
 

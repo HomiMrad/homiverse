@@ -84,10 +84,16 @@ Adding a language: add it to `shared/langs.ts`, drop a `web/src/i18n/dict/<id>.t
 player screens are done. `tests/lang.test.ts` checks that every dictionary covers the same keys and keeps
 every `{placeholder}`, because a lost `{n}` would print `{n}` at a child.
 
-## Subjects: maths and English
+## Subjects: maths, English, physics and German
 
-The library holds two subjects, each with its own section on the home page and its own filter in the
-quiz list. English starts at grade 6 with six quizzes: colours, two conversation quizzes, past simple
+The library holds four subjects, each with its own card on the home page and its own filter in the
+quiz list. **Physics** covers grades 6 to 12 (grades 10 to 12 are the Czech 1st to 3rd year of secondary
+school), two quizzes of eight questions per grade in `server/seed/physics.ts`: units and density, motion and
+forces, work, heat and circuits, electricity, magnetism and optics, kinematics and Newton's laws, energy,
+gases and waves, electromagnetism and modern physics. Every calculated answer is recomputed by
+`tests/physics.test.ts`. **German** (grade 6, `server/seed/german.ts`) has one quiz per lesson of the
+Beste Freunde A1.1 coursebook (Hueber), lessons 1 to 9, on the grammar and words each lesson teaches; the
+questions are written for HOMIverse, not copied from the book. English starts at grade 6 with six quizzes: colours, two conversation quizzes, past simple
 (regular and irregular) and the past participle.
 
 **Translation questions** are the one kind that differs per player. The question shows an English word and

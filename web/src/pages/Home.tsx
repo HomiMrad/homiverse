@@ -43,6 +43,8 @@ export function Home() {
       <div className="subject-cards">
         <article><h3>{t('home.mathTitle')}</h3><p>{t('home.mathText')}</p><Link className="btn dark" to="/quizzes?subject=math&grade=6">{t('home.mathBtn')}</Link><p className="maths-art" aria-hidden><span>−7</span><span>−3</span><span>0</span><span>+4</span></p></article>
         <article><h3>{t('home.engTitle')}</h3><p>{t('home.engText')}</p><Link className="btn dark" to="/quizzes?subject=english&grade=6">{t('home.engBtn')}</Link><p className="word-art" aria-hidden><span>blue</span><span>modrá</span><span>синій</span><span>xanh</span></p></article>
+        <article><h3>{t('home.phyTitle')}</h3><p>{t('home.phyText')}</p><Link className="btn dark" to="/quizzes?subject=physics&grade=6">{t('home.phyBtn')}</Link><p className="formula-art" aria-hidden><span>v = s/t</span><span>F = m·a</span><span>E = mc²</span></p></article>
+        <article><h3>{t('home.gerTitle')}</h3><p>{t('home.gerText')}</p><Link className="btn dark" to="/quizzes?subject=german&grade=6">{t('home.gerBtn')}</Link><p className="formula-art" aria-hidden><span>der</span><span>die</span><span>das</span></p></article>
       </div>
     </section>
   </Page>;

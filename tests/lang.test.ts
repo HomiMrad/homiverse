@@ -102,13 +102,13 @@ test('a new subject reaches a server that has been running for weeks, and seedin
 
     await seed(db);
     const slugs = (await db.query<{ slug: string }>(`SELECT slug FROM subjects ORDER BY id`)).rows.map((r) => r.slug);
-    assert.deepEqual(slugs, ['math', 'english'], 'English is added without re-adding maths');
+    assert.deepEqual(slugs, ['math', 'english', 'physics', 'german'], 'new subjects are added without re-adding maths');
     const quizzes = Number((await db.query<{ n: string }>(`SELECT count(*) n FROM quizzes`)).rows[0].n);
     assert.ok(quizzes > 0, 'the English quizzes landed');
 
     await seed(db);
     const again = (await db.query<{ slug: string }>(`SELECT slug FROM subjects`)).rows.map((r) => r.slug);
-    assert.deepEqual(again.sort(), ['english', 'math'], 'seeding twice adds nothing');
+    assert.deepEqual(again.sort(), ['english', 'german', 'math', 'physics'], 'seeding twice adds nothing');
     assert.equal(Number((await db.query<{ n: string }>(`SELECT count(*) n FROM quizzes`)).rows[0].n), quizzes, 'no duplicated quizzes');
   } finally {
     await db.close();
