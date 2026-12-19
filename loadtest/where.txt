@@ -1,0 +1,4 @@
+  "city": "Boardman",
+  "region": "Oregon",
+  "country": "US",
+  "org": "AS16509 Amazon.com, Inc.",
