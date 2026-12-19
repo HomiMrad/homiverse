@@ -16,7 +16,7 @@ export const defaultTeams = (m: ModeId) => MODES.find((x) => x.id === m)?.team ?
 export const DEFAULT_SETTINGS: RoomSettings = {
   rounds: 12, shuffle: true, speedBonus: true, timeFactor: 1, autoAdvance: true, chat: true, lateJoin: true, locked: false, teams: false,
 };
-export const MAX_PLAYERS = 60;
+export const MAX_PLAYERS = 65;
 /** modes that run on their own engine and need a few people to be fun */
 export const ENGINE_MODES: ModeId[] = ['sums', 'fight'];
 /**

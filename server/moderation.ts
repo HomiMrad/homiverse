@@ -44,7 +44,8 @@ export function checkNick(raw: unknown): { ok: true; nick: string } | { ok: fals
 
   const plain = look(strip(nick));
   const tokens = plain.split(/[^a-z0-9@$!|€+]+/).filter(Boolean);
-  const wordForms = new Set(tokens.flatMap((t) => [t, letters(t), letters(leet(t)), squeeze(letters(leet(t)))]).filter(Boolean));
+  // a part made only of digits is read as that number, so 55 stays 55 and is not read as "ss"; 88 and 1488 are listed as numbers
+  const wordForms = new Set(tokens.flatMap((t) => (/^\d+$/.test(t) ? [t] : [t, letters(t), letters(leet(t)), squeeze(letters(leet(t)))])).filter(Boolean));
   // "f u c k" and "a.s.s" – single letters joined together
   if (tokens.length > 1 && tokens.every((t) => t.length === 1)) wordForms.add(letters(leet(tokens.join(''))));
 
