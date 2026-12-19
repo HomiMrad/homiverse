@@ -48,7 +48,8 @@ export class Sums {
     const s = d.settings, live = players.filter((p) => p.connected);
     // a bigger class gets a bigger ship
     this.ship = ship(s.ship && s.ship !== 'auto' ? s.ship : shipFor(live.length));
-    const order = this.shuffle(live), nPhys = physicistsFor(order.length, s.physicists);
+    // the room's bots never play a physicist: the secret side is always a person
+    const order = [...this.shuffle(live.filter((p) => !p.bot)), ...this.shuffle(live.filter((p) => p.bot))], nPhys = Math.min(physicistsFor(order.length, s.physicists), Math.max(1, live.filter((p) => !p.bot).length - 1));
     this.left = s.minutes * 60_000;
     order.forEach((p, i) => {
       const role = i < nPhys ? 'phys' : 'math';
@@ -84,6 +85,7 @@ export class Sums {
   private tick() {
     const now = Date.now(), dt = now - this.at; this.at = now;
     if (this.d.paused() || this.stage === 'over') return;
+    this.bots(dt, now);
     if (this.stage === 'play') {
       this.left -= dt; this.sab = Math.max(0, this.sab - dt); this.buttonCd = Math.max(0, this.buttonCd - dt);
       for (const x of this.sp.values()) { x.kill = Math.max(0, x.kill - dt); if (x.problem) x.problem.lock = Math.max(0, x.problem.lock - dt); }
@@ -101,6 +103,56 @@ export class Sums {
       if (this.ejectLeft <= 0) this.resume();
     }
     this.send();
+  }
+  // ───────────── bots: they walk the corridors to their tasks, solve them and vote ─────────────
+  private botState = new Map<string, { path: { x: number; y: number }[]; target: TaskId | null; answerAt: number; voteAt: number }>();
+  private bots(dt: number, now: number) {
+    for (const s of this.sp.values()) {
+      if (!s.p.bot || !s.alive || s.role !== 'math') continue;
+      let b = this.botState.get(s.p.id); if (!b) { b = { path: [], target: null, answerAt: 0, voteAt: 0 }; this.botState.set(s.p.id, b); }
+      if (this.stage === 'meeting' && this.meeting) {
+        if (s.vote === null && this.meeting.startedLeft - this.meeting.left >= TALK_SECONDS * 1000) {
+          b.voteAt ||= now + 1500 + this.d.rand() * 6000;
+          if (now >= b.voteAt) { const alive = this.alive().filter((x) => x !== s); s.vote = this.d.rand() < 0.8 || !alive.length ? 'skip' : alive[Math.floor(this.d.rand() * alive.length)].p.id; b.voteAt = 0; this.d.refresh(); }
+        }
+        b.path = []; continue;
+      }
+      if (this.stage !== 'play' || s.vent !== null) continue;
+      if (s.problem) {
+        if (s.problem.lock > 0) continue;
+        b.answerAt ||= now + 3000 + this.d.rand() * 5000;
+        if (now < b.answerAt) continue;
+        b.answerAt = 0; const q = s.problem.q, right = this.d.rand() < 0.72;
+        const a = q.type === 'choice' ? (right ? q.data.correct! : (q.data.correct! + 1) % (q.data.options?.length ?? 4)) : q.type === 'truefalse' ? (right ? q.data.truth : !q.data.truth) : right ? q.data.answer : q.data.answer! + 1;
+        this.answer(s.p, s.problem.key, a); continue;
+      }
+      const task = s.tasks.find((t) => !t.done); if (!task) continue;
+      const spot = this.ship.TASKS[task.id];
+      if (this.near(s, spot.x, spot.y, USE_RANGE)) { b.path = []; this.use(s.p, task.id); continue; }
+      if (b.target !== task.id || !b.path.length) { b.target = task.id; b.path = this.route(s.x, s.y, spot.x, spot.y); if (!b.path.length) { s.x = spot.x; s.y = spot.y; continue; } }
+      let go = this.ship.speed * 0.85 * (dt / 1000);
+      while (go > 0 && b.path.length) {
+        const w = b.path[0], dx = w.x - s.x, dy = w.y - s.y, d = Math.hypot(dx, dy);
+        if (d <= go) { s.x = w.x; s.y = w.y; go -= d; b.path.shift(); } else { s.x += (dx / d) * go; s.y += (dy / d) * go; go = 0; }
+        if (Math.abs(dx) > 0.01) s.left = dx < 0;
+      }
+      s.movedAt = now; s.moveAt = now;
+    }
+  }
+  /** a walkable way through the ship on a half-metre grid (breadth first), as corner points */
+  private route(x0: number, y0: number, x1: number, y1: number) {
+    const c = 0.5, W = Math.ceil(this.ship.W / c), H = Math.ceil(this.ship.H / c), idx = (i: number, j: number) => j * W + i;
+    const ok = (i: number, j: number) => i >= 0 && j >= 0 && i < W && j < H && !this.ship.blocked((i + 0.5) * c, (j + 0.5) * c, 0.25);
+    const si = Math.floor(x0 / c), sj = Math.floor(y0 / c), ti = Math.floor(x1 / c), tj = Math.floor(y1 / c);
+    const prev = new Int32Array(W * H).fill(-2), q = [idx(si, sj)]; prev[idx(si, sj)] = -1;
+    for (let k = 0; k < q.length; k++) {
+      const v = q[k], i = v % W, j = (v - i) / W; if (Math.abs(i - ti) <= 2 && Math.abs(j - tj) <= 2) {
+        const pts: { x: number; y: number }[] = []; for (let u = v; u >= 0; u = prev[u]) pts.unshift({ x: ((u % W) + 0.5) * c, y: (Math.floor(u / W) + 0.5) * c });
+        return pts.filter((_, n) => n % 2 === 0 || n === pts.length - 1).concat([{ x: x1, y: y1 }]).filter((p) => !this.ship.blocked(p.x, p.y, 0.2));
+      }
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj, u = idx(a, b); if (ok(a, b) && prev[u] === -2) { prev[u] = v; q.push(u); } }
+    }
+    return [];
   }
   private send() {
     this.ticks++;

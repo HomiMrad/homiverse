@@ -71,6 +71,8 @@ export interface PublicPlayer {
   ready: boolean; answered: boolean;
   /** places gained (+) or lost (−) with the last question */
   moved: number;
+  /** a bot added by the host to fill the room */
+  bot?: boolean;
 }
 export interface HostPlayer extends PublicPlayer {
   correct: number; wrong: number; accuracy: number | null; flags: Flag[];

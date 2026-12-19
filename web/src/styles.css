@@ -554,3 +554,8 @@ dialog { border: 0; border-radius: 26px; padding: 0; width: min(94vw, 520px); ma
 .z-rot { font-size: 3.4rem; animation: z-rot 1.8s ease-in-out infinite; } @keyframes z-rot { 50% { transform: rotate(90deg); } }
 .z-wait { padding: 30px; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .z-rot, .z-fade, .z-feed li, .z-fx { animation: none; } .z-fade { opacity: 0; } }
+
+/* the waiting room: fill a small class with bots */
+.bot-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; background: #ffffff1f; color: #fff; }
+.bot-fill b { font-weight: 800; } .bot-fill input { width: 72px; padding: 6px 8px; border-radius: 10px; border: 2px solid #ffffff55; background: #fff; color: #1d1330; font: inherit; font-weight: 700; }
+.bot-fill small { flex-basis: 100%; opacity: .85; font-size: .8rem; }

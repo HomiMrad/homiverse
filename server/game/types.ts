@@ -10,6 +10,8 @@ export interface GP {
   last: { correct: boolean; answered: boolean; gain: number } | null;
   outcome: GameEvent | null; moved: number; data: any; flags: Map<Flag['key'], number>;
   nickLocked: boolean; chatAt: number[];
+  /** a bot the host added to fill the room: no phone, it plays by itself */
+  bot?: boolean;
 }
 export interface Team { data: any; size: number }
 

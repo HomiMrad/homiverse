@@ -25,6 +25,18 @@ function Qr({ url }: { url: string }) {
   useEffect(() => { void QRCode.toDataURL(url, { margin: 1, width: 640, color: { dark: '#2A1248', light: '#FFFFFF' }, errorCorrectionLevel: 'M' }).then(set); }, [url]);
   return svg ? <img src={svg} className="qr" alt={t('room.qr')} /> : <div className="qr" />;
 }
+/** Not enough players? The host fills the room with bots that play by themselves. */
+function BotFill({ s, need, call }: { s: HostSnapshot; need: number; call(e: string, d?: object): Promise<void> }) {
+  const { t } = useI18n(), people = s.players.filter((p) => !p.bot).length, have = s.mode === 'zombie' ? null : s.players.length - people;
+  const [n, setN] = useState(String(have ?? 0)), min = Math.max(0, (s.mode === 'zombie' ? 20 : need) - people);
+  return <form className="bot-fill" onSubmit={(e) => { e.preventDefault(); void call('host:bots', { n: Math.max(0, Math.min(64, Math.floor(Number(n) || 0))) }); }}>
+    <b>🤖 {t('room.bots')}</b>
+    <label><input type="number" min={0} max={64} inputMode="numeric" value={n} onChange={(e) => setN(e.target.value)} aria-label={t('room.botsCount')} /></label>
+    <button type="submit" className="btn small">{t('room.botsSet')}</button>
+    {min > 0 && <button type="button" className="btn small ghost" onClick={() => { setN(String(min)); void call('host:bots', { n: min }); }}>{t('room.botsMin')} ({min})</button>}
+    <small>{t('room.botsHint')}</small>
+  </form>;
+}
 function PlayerMenu({ p, team, lobby, onClose }: { p: HostPlayer; team: boolean; lobby: boolean; onClose(): void }) {
   const { t } = useI18n(), [nick, setNick] = useState(p.nick), [error, setError] = useState<string | null>(null);
   const act = async (e: string, d: object) => { const r = await send(e, { id: p.id, ...d }); r.ok ? onClose() : setError(r.error); };
@@ -97,7 +109,7 @@ export function HostRoom() {
     <footer className="stage-bar"><ErrorNote code={error} />{!online && <p className="error">{t('pg.reconnect')}</p>}{s.paused && <p className="paused" role="status">{t('ctl.paused')}</p>}
       {s.phase === 'lobby' && <><button type="button" className="btn ghost" onClick={() => setAsk('close')}>{t('room.closeRoom')}</button><button type="button" className="btn ghost" onClick={() => call('host:chat', { on: !s.settings.chat })}>{t(s.settings.chat ? 'room.chatOff' : 'room.chatOn')}</button></>}
       {s.phase !== 'results' && <button type="button" className="btn ghost" onClick={() => call('host:lock', { on: !s.settings.locked })}>{t(s.settings.locked ? 'room.unlock' : 'room.lock')}</button>}
-      {s.phase === 'lobby' && ENGINE_MODES.includes(s.mode) && count < need && <p className="paused">{t(s.mode === 'zombie' ? 'err.need_twenty' : 'err.need_three')}</p>}{s.phase === 'lobby' && <button type="button" className="btn primary big" disabled={!count || (ENGINE_MODES.includes(s.mode) && count < need)} onClick={() => call('host:next')}>{t('room.start')}</button>}{s.phase === 'tutorial' && <button type="button" className="btn primary big" onClick={() => call('host:next')}>{t('room.begin')}</button>}
+      {s.phase === 'lobby' && <BotFill s={s} need={ENGINE_MODES.includes(s.mode) ? need : 1} call={call} />}{s.phase === 'lobby' && ENGINE_MODES.includes(s.mode) && count < need && <p className="paused">{t(s.mode === 'zombie' ? 'err.need_twenty' : 'err.need_three')}</p>}{s.phase === 'lobby' && <button type="button" className="btn primary big" disabled={!count || (ENGINE_MODES.includes(s.mode) && count < need)} onClick={() => call('host:next')}>{t('room.start')}</button>}{s.phase === 'tutorial' && <button type="button" className="btn primary big" onClick={() => call('host:next')}>{t('room.begin')}</button>}
       {playing && <><button type="button" className="btn ghost" onClick={() => setAsk('end')}>{t('ctl.end')}</button><button type="button" className="btn" onClick={() => call(s.paused ? 'host:continue' : 'host:pause')}>{t(s.paused ? 'ctl.resume' : 'ctl.pause')}</button>{s.phase !== 'countdown' && !ENGINE_MODES.includes(s.mode) && <button type="button" className="btn primary" disabled={s.paused} onClick={() => call('host:next')}>{t(s.phase === 'question' ? 'ctl.skip' : 'ctl.next')}</button>}</>}
       {s.phase === 'results' && <button type="button" className="btn primary big" onClick={async () => { await send('host:close'); go('/host'); }}>{t('res.again')}</button>}
     </footer>

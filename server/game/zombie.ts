@@ -123,6 +123,7 @@ export class Zombie {
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; }
   end() { this.stop(); this.stage = 'over'; }
   join(p: GP) {
+    if (p.bot) return; // the room's fill bots: the base has its own
     if (this.zs.has(p.id)) { const z = this.zs.get(p.id)!; z.gp = p; return; }
     // a newcomer takes the place of a bot, so the base stays at 100
     const bot = this.all().find((z) => z.bot && z.side === 'human' && this.alive(z));

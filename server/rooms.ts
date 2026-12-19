@@ -110,13 +110,13 @@ export class Rooms {
       const a = r.engine.answers;
       if (!a.right && !a.wrong) return;
       await this.db.query(`INSERT INTO games (quiz_id, mode, players, rounds, right_count, wrong_count, seconds) VALUES ((SELECT id FROM quizzes WHERE id=$1),$2,$3,$4,$5,$6,$7)`,
-        [r.quiz.id, r.mode, r.players.length, a.right + a.wrong, a.right, a.wrong, Math.round((Date.now() - r.startedAt) / 1000)]);
+        [r.quiz.id, r.mode, r.players.filter((p) => !p.bot).length, a.right + a.wrong, a.right, a.wrong, Math.round((Date.now() - r.startedAt) / 1000)]);
       return;
     }
     if (!r.history.length) return;
     const c = r.history.reduce((s, h) => s + h.right, 0), w = r.history.reduce((s, h) => s + h.wrong, 0);
     await this.db.query(`INSERT INTO games (quiz_id, mode, players, rounds, right_count, wrong_count, seconds) VALUES ((SELECT id FROM quizzes WHERE id=$1),$2,$3,$4,$5,$6,$7)`,
-      [r.quiz.id, r.mode, r.players.length, r.history.length, c, w, Math.round((Date.now() - r.startedAt) / 1000)]);
+      [r.quiz.id, r.mode, r.players.filter((p) => !p.bot).length, r.history.length, c, w, Math.round((Date.now() - r.startedAt) / 1000)]);
     for (const h of r.history) if (h.question.id > 0) await this.db.query(`UPDATE questions SET right_count = right_count + $1, wrong_count = wrong_count + $2 WHERE id = $3`, [h.right, h.wrong, h.question.id]);
   }
 
@@ -184,6 +184,7 @@ export class Rooms {
     host('host:team', (r, x) => r.switchTeam(String(x?.id)));
     host('host:chat', (r, x) => r.setChat(x?.on === true));
     host('host:lock', (r, x) => r.setLocked(x?.on === true));
+    host('host:bots', (r, x) => r.setBots(x?.n));
     host('host:close', (r) => { this.close(r, 'closed'); return { ok: true }; });
 
     const player = (e: string, fn: (r: Room, p: NonNullable<ReturnType<Room['bySocket']>>, x: any) => Ack) => on(e, (x) => { const v = this.player(s); return v ? fn(v.r, v.p, x) : { ok: false, error: 'not_joined' }; });

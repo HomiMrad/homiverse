@@ -16,6 +16,8 @@ The black window shows the **administrator code** on the very first start. Write
 
 ## Hosting a game
 
+**Not enough players?** In the waiting room, *Fill with bots* adds as many bots as you want (up to 65 in the room; 0 takes them out, *Fill to the minimum* adds just enough). Bots play by themselves in every game: in the quiz games they answer after some thinking, right most of the time (less on hard questions); in Among Sums they walk to their tasks, solve them and vote (a bot is never a physicist); in Homi Fight they run, jump at the danger and answer revive and shield problems; in Zombie Outbreak they let the game start with fewer than 20, and the base fills itself to 100 as always.
+
 1. **Topic.** Pick a grade and a topic, for example *Negative numbers*. Problems are generated fresh for every game, so a class never runs out and never sees the same problem twice in one game. Negative numbers can be narrowed to one part (adding, the number line, word problems…). Own quizzes from the administration are under **Own quizzes**.
 2. **Game.** Among Sums, Homi Fight or one of the six quiz games.
 3. **Difficulty.** Easy, medium, hard, or getting harder.
