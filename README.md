@@ -53,6 +53,20 @@ Dodging is judged on the server with a little slack (about a third of a second b
 - `web/public/audio/boss/<cs|en>/<line>.mp3`, where `<line>` is one of: `laugh`, `welcome`, `run`, `slow`, `allYouGot`, `getThem`, `laser`, `hide`, `oneDown`, `whoSaves`, `what`, `together`, `children`, `serious`, `nonono`, `fading`, `stopShooting`, `beatMe`, `argh`, `alwaysLose`. The texts are in `web/src/i18n/fight.ts` (`line.…`). English recordings are not there yet.
 - `web/public/audio/music/fight.mp3` loops during the run and the fight; `rest.mp3` (optional) during the arena countdown.
 
+## Zombie Outbreak (3D)
+
+The big game for a whole year group: 20 to 65 players, filled with bots to 100 (only real players have names over their heads). About 7 minutes. The story: the virus Error Zero has turned the world into a graveyard, and the last people hold Bastion 9, a small bunker with a big base underground. Every action is a problem from the chosen topic.
+
+1. **Briefing.** The big screen flies round the base while the Boss (short black hair, dark sunglasses, a suit) speaks. Each phone first asks to be held sideways and goes full screen (on an iPhone: add the site to the home screen), then the Boss tells that player their role for about ten seconds and ends with "Good luck. Serve humanity." After him a short tutorial appears on the right, which can be skipped.
+2. **Roles.** Intel 30 % (find the supplier country, then clues about the infected), Logistics 15 % (order supplies, twice as much from the right country), Couriers 5 % (carry crates in from the drop zone), Warriors 35 % (ammunition in the armory, then the barricade, the guns or the cameras), Civilians 15 % (anything but shipping; rumours in the lounge). Jobs rotate after every wave. Whoever skips their shift fights the next wave without a gun and owes 5 problems.
+3. **Secret zombies.** One per 20 people, three lives each (humans have one). They look busy, quietly undo work and bite people who are not paying attention: a right answer keeps you alert, and alert people cannot be bitten. Clues name a letter, a role, a hat, glasses or a room. Shooting a zombie takes a life; shooting a human stuns them and benches you.
+4. **Three waves, two twists.** Every game picks two of: power cut, fog, storm, broken tanks, runners, night. The base starts with 1 tank and 3 cannons; supplies add more.
+5. **Traitor vote, then the Hive Core.** Everybody storms the core; it falls if enough right answers come in time. Humans win by destroying the core or every zombie; zombies win if no human is left or the core survives.
+
+**The big screen** watches from a fixed point 45° to the right of the entrance and a little above: the whole bunker, the barricade, the landing pad, the horde, the weather and damage, and the underground rooms through a cut-open side. Cutscenes cut to the Boss. **Phones** see the game in first person (drag to look, tap a person to aim) with 4 pocket slots for clues, messages, keys, flares and power cells. 3D is drawn with three.js, loaded only for this game. A **practice game** switch lets a teacher start with fewer than 20.
+
+**The Boss's voice.** English, recorded in ElevenLabs (voice "Odysseus"), subtitles in every language. Files go to `web/public/audio/zombie/<line>.mp3`: `intro`, `goodluck`, `role-intel`, `role-logistics`, `role-courier`, `role-warrior`, `role-civilian`, `role-zombie`, `wave`, `tw-power`, `tw-fog`, `tw-storm`, `tw-breakdown`, `tw-rush`, `tw-night`, `shift`, `traitor`, `core`, `win`, `lose`. A missing file falls back to the browser's own English voice.
+
 ## The quiz games
 
 Every game is played the same way: a question, an answer, and straight on to the next question. Every mode can be played alone or in two teams.

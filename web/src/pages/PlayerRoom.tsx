@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHAT_COUNT, REVEAL_OK_MS, REVEAL_WRONG_MS } from '../../../shared/modes.ts';
 import type { Answer, Lang, PlayerSnapshot } from '../../../shared/types.ts';
@@ -14,6 +14,8 @@ import { Backdrop, Moved, MyStatus, teamKey, Unit } from '../scenes/Scenes.tsx';
 import { answerText, Badges, Podium, TeamWinner } from './HostRoom.tsx';
 import { SumsPlay, SumsResults, SumsRole } from '../sums/SumsPlayer.tsx';
 import { FightIntro, FightPlay, FightResults } from '../fight/FightPlay.tsx';
+const ZombiePlay = lazy(() => import('../zombie/ZombiePlay.tsx').then((m) => ({ default: m.ZombiePlay })));
+const ZombieEnd = lazy(() => import('../zombie/ZombieEnd.tsx').then((m) => ({ default: m.ZombieEnd })));
 import { FightTutorial } from '../fight/Rules.tsx';
 import { Coins } from '../components/AvatarEditor.tsx';
 
@@ -131,11 +133,12 @@ export function PlayerRoom() {
   useEffect(() => { if (!s) return; if (last.current && last.current !== s.phase) { if (s.phase === 'reveal') { play(s.me.last?.correct ? 'correct' : 'wrong'); navigator.vibrate?.(s.me.last?.correct ? 40 : [30, 60, 30]); } if (s.phase === 'countdown') play('start'); if (s.phase === 'results') play('end'); scrollTo({ top: 0 }); } last.current = s.phase; }, [s?.phase]);
   if (gone) return <div className="center-page"><Logo /><ErrorNote code={gone} /><Link className="btn primary" to="/join">{t('join.title')}</Link></div>;
   if (!s) return <div className="center-page"><Logo /><p role="status">{online ? t('ui.loading') : t('pg.reconnect')}</p></div>;
-  const playing = !['lobby', 'tutorial', 'results'].includes(s.phase) && s.mode !== 'sums' && s.mode !== 'fight';
+  const playing = !['lobby', 'tutorial', 'results'].includes(s.phase) && s.mode !== 'sums' && s.mode !== 'fight' && s.mode !== 'zombie';
   return <div className={`phone m-${s.mode} ph-${s.phase}`}><Backdrop mode={s.mode} /><header className="phone-top">{playing ? <><Avatar a={s.me.avatar} size={42} /><p className="who"><b>{s.me.nick}</b><span>{t('pg.rank', { n: s.me.rank })}</span></p><p className="res"><Unit mode={s.mode} n={s.me.score} size={24} /></p></> : <><Logo size={18} /><span className="grow" /><LangSwitch /></>}<Prefs />{s.phase !== 'results' && <button type="button" className="icon-btn" aria-label={t('lob.leave')} title={t('lob.leave')} onClick={() => setLeave(true)}><svg viewBox="0 0 24 24" width="20" aria-hidden><path d="M10 4H5v16h5M14 8l5 4-5 4M19 12H9" fill="none" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}</header>
     {(!online || s.paused || s.hostAway) && <p className="strip" role="status">{t(!online ? 'pg.reconnect' : s.hostAway ? 'pg.hostAway' : 'ctl.paused')}</p>}
     <main id="main">{s.phase === 'lobby' && <Lobby s={s} chat={chat} />}{s.phase === 'tutorial' && <Tutorial s={s} />}
-      {s.mode === 'fight' ? <>{s.phase === 'countdown' && <FightIntro s={s} />}{s.phase === 'mission' && <FightPlay s={s} />}{s.phase === 'results' && <><FightResults s={s} /><Coins s={s} /></>}</>
+      {s.mode === 'zombie' ? <Suspense fallback={<p role="status">{t('ui.loading')}</p>}>{s.phase === 'countdown' && <div className="z-black" />}{s.phase === 'mission' && <ZombiePlay s={s} />}{s.phase === 'results' && <><ZombieEnd /><Coins s={s} /></>}</Suspense>
+        : s.mode === 'fight' ? <>{s.phase === 'countdown' && <FightIntro s={s} />}{s.phase === 'mission' && <FightPlay s={s} />}{s.phase === 'results' && <><FightResults s={s} /><Coins s={s} /></>}</>
         : s.mode === 'sums' ? <>{s.phase === 'countdown' && <SumsRole s={s} />}{s.phase === 'mission' && <SumsPlay s={s} />}{s.phase === 'results' && <><SumsResults s={s} /><Coins s={s} /></>}</>
         : <>{s.phase === 'countdown' && <p key={time.secs} className="big-count">{Math.max(1, time.secs)}</p>}{s.phase === 'question' && <Question key={s.round} s={s} {...time} />}{s.phase === 'reveal' && <Reveal key={s.round} s={s} />}{s.phase === 'results' && <><Results s={s} /><Coins s={s} /></>}</>}</main>
     {leave && <Confirm text={t('lob.leaveAsk')} yes={t('lob.leave')} onNo={() => setLeave(false)} onYes={async () => { await send('player:leave'); seat.set('player', null); go('/'); }} />}</div>;

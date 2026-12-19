@@ -1,4 +1,5 @@
 import { sumsEn } from './sums.ts';
+import { zombieEn } from './zombie.ts';
 import { fightEn } from './fight.ts';
 import type { Key } from './cs.ts';
 /** TypeScript refuses to build if a key is missing here. */
@@ -83,6 +84,8 @@ export const en: Record<Key, string> = {
   'tut.teamRule.lava': 'The team that still has someone standing wins.',
   'special.lava': 'Lava rests',
   'specialHint.lava': 'The lava does not rise after this question.',
+  'lv.finalDuel': 'Final duel!',
+  'lv.rising': 'The lava rises by {n}!',
   'lv.lava': 'Lava: {n}',
   'lv.next': 'Next rise: +{n}',
   'lv.rests': 'Next: the lava rests',
@@ -100,5 +103,6 @@ export const en: Record<Key, string> = {
   'log.lv.fellMany': '{n} players fell into the lava!',
   'log.lv.calm': 'The lava rests this time.',
   ...sumsEn,
+  ...zombieEn,
   ...fightEn,
 };

@@ -7,7 +7,7 @@ import { CODE, right, startServer, wrong } from './helpers.ts';
 
 const OUT = 'test-output'; mkdirSync(OUT, { recursive: true });
 const srv = await startServer(1), axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); // software WebGL for Zombie Outbreak
 const problems: string[] = [], done: string[] = [];
 const ok = (name: string) => { done.push(name); console.log('ok  ', name); };
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true };
@@ -42,7 +42,7 @@ if (!only || only === 'pages') {
 
 const names = ['Liška Ema', 'Kuba', 'Štěpán 7', 'Zuzka'];
 for (const m of MODES) {
-  if ((only && only !== m.id) || m.id === 'sums' || m.id === 'fight') continue;
+  if ((only && only !== m.id) || m.id === 'sums' || m.id === 'fight' || m.id === 'zombie') continue;
   const h = await open(`/host?quiz=${m.id === 'dino' ? 35 : 30}&mode=${m.id}`, { viewport: { width: 1440, height: 810 } });
   // the host drives every step here, so the screenshots below catch each screen; the automatic timing is tested on its own further down
   await h.getByRole('switch', { name: 'Po výsledku pokračovat automaticky' }).click();
@@ -254,6 +254,46 @@ if (!only || only === 'fight') {
   assert.match(await phones[0].locator('.fight-res .win').innerText(), /Vyhráli jste/);
   assert.ok(await phones[0].locator('.coins-earned').isVisible(), 'coins after a game');
   ok('Homi Fight: setup, a tutorial with a practice jump, intro, the hero running by itself, a tap to jump, the JUMP! cue, a knockout and three answers back, waiting at a gate, the arena with the laser, a wave and small admins, a shield broken by answers, the portal, results and coins');
+  for (const p of [h, ...phones]) await p.context().close();
+}
+
+// Zombie Outbreak in real Chrome: the practice switch, the landscape gate, the Boss on the phone, a shift, a wave, the vote, the end.
+if (!only || only === 'zombie') {
+  const h = await open('/host?quiz=30&mode=zombie', { viewport: { width: 1600, height: 900 } });
+  await h.getByText('Zkušební hra').click(); await look(h, 'zombie-0-setup', true);
+  await h.getByRole('button', { name: 'Vytvořit místnost' }).click(); await h.waitForURL('**/host/room');
+  const pin = (await h.locator('.pin').getAttribute('aria-label'))!.replace(/ /g, ''), room = srv.rooms.map.get(pin)!;
+  const LAND = { ...PHONE, viewport: { width: 844, height: 390 } }, phones: Page[] = [];
+  for (const [i, n] of ['Ema', 'Kuba'].entries()) {
+    const p = await open(`/join/${pin}`, LAND, i ? 'en' : 'cs');
+    await p.locator('#nick').fill(n); await p.getByRole('button', { name: i ? 'Enter the game' : 'Vstoupit do hry' }).click(); await p.waitForURL('**/game'); phones.push(p);
+  }
+  await look(h, 'zombie-1-lobby');
+  await h.getByRole('button', { name: 'Spustit hru' }).click(); await h.getByRole('button', { name: 'Začít hrát' }).click();
+  // the phone asks for landscape and full screen before anything else
+  await phones[0].locator('.z-gate').waitFor({ timeout: 20000 }); await look(phones[0], 'zombie-2-gate-phone');
+  for (const p of phones) await p.getByRole('button', { name: /Bastion/ }).click();
+  const g = room.zombie!; let held = 'brief'; const hold = setInterval(() => { if (g.stage === held) g.stageT = 0; }, 1000); // software drawing is slow: the briefing waits for the screenshots
+  // the Boss speaks to each phone for about ten seconds, then the short tutorial takes his place
+  await phones[0].locator('.z-boss-talk').waitFor(); assert.match(await phones[1].locator('.z-boss-talk').innerText(), /Serve humanity/);
+  await look(phones[1], 'zombie-3-boss-phone-en'); await h.locator('.z-sub').waitFor({ timeout: 15000 }); await look(h, 'zombie-3-brief');
+  await phones[0].locator('.z-tut').waitFor({ timeout: 20000 }); await look(phones[0], 'zombie-3-tutorial-phone'); await phones[0].getByRole('button', { name: 'Přeskočit' }).click(); await phones[0].locator('.z-tut').waitFor({ state: 'detached' });
+  held = ''; const skip = (st: string) => { let i = 0; while (g.stage !== st && i++ < 4000) g.step(250); };
+  if (g.zs.size !== 100) problems.push(`zombie: ${g.zs.size} in the game, expected 100 with bots`);
+  // a shift: the phone gets a problem; the right option does the job
+  skip('work'); await phones[0].locator('.z-q .z-opts, .z-q .keypad').first().waitFor({ timeout: 10000 }); await phones[0].waitForTimeout(1500);
+  const me = g.zs.get(room.players[0].id)!, shift = me.shiftRight; me.lockUntil = 0;
+  const q = me.q!.q; if (q.type === 'choice') await phones[0].locator('.z-opts .btn').nth(q.data.correct as number).click(); else if (q.type === 'truefalse') await phones[0].getByRole('button', { name: q.data.truth ? 'Pravda' : 'Nepravda' }).click(); else { await phones[0].keyboard.type(String(q.data.answer)); await phones[0].keyboard.press('Enter'); }
+  await phones[0].waitForTimeout(800); if (!(me.shiftRight > shift)) problems.push('zombie: a right answer on the phone did not count for the shift');
+  await look(phones[0], 'zombie-4-work-phone'); await look(h, 'zombie-4-work');
+  skip('wave'); for (let i = 0; i < 60; i++) g.step(250); await h.waitForTimeout(3000); await look(h, 'zombie-5-wave'); await look(phones[1], 'zombie-5-wave-phone-en');
+  skip('traitor'); held = 'traitor'; await phones[0].locator('.z-vote').waitFor({ timeout: 10000 }); await look(phones[0], 'zombie-6-vote-phone'); await look(h, 'zombie-6-vote');
+  await phones[0].locator('.z-vote .z-person').first().click(); await phones[0].locator('.z-vote .z-ok').waitFor(); held = ''; clearInterval(hold);
+  skip('core'); for (let i = 0; i < 40; i++) g.step(250); await h.waitForTimeout(2500); await look(h, 'zombie-7-core');
+  let n = 0; while (room.phase === 'mission' && n++ < 20000) g.step(250);
+  await h.locator('.z-results').waitFor({ timeout: 15000 }); for (const p of phones) await p.locator('.z-results').waitFor({ timeout: 15000 });
+  await look(h, 'zombie-8-results', true); await look(phones[0], 'zombie-8-results-phone', true); await look(phones[1], 'zombie-8-results-phone-en', true);
+  ok('Zombie Outbreak: practice room, landscape gate, the Boss on each phone, a shift answered on the phone, a wave, the vote, the Hive Core, results');
   for (const p of [h, ...phones]) await p.context().close();
 }
 

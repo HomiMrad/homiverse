@@ -1,4 +1,5 @@
 import { sumsCs } from './sums.ts';
+import { zombieCs } from './zombie.ts';
 import { fightCs } from './fight.ts';
 export const cs = {
   'app.tagline': 'Matika, kterou hraje celá třída',
@@ -81,6 +82,8 @@ export const cs = {
   'tut.teamRule.lava': 'Vyhrává tým, kterému někdo vydrží na věži.',
   'special.lava': 'Láva odpočívá',
   'specialHint.lava': 'Po této otázce láva nestoupne.',
+  'lv.finalDuel': 'Finálový souboj!',
+  'lv.rising': 'Láva stoupá o {n}!',
   'lv.lava': 'Láva: {n}',
   'lv.next': 'Příště stoupne o {n}',
   'lv.rests': 'Příště láva odpočívá',
@@ -98,6 +101,7 @@ export const cs = {
   'log.lv.fellMany': 'Do lávy spadlo hráčů: {n}!',
   'log.lv.calm': 'Láva tentokrát odpočívá.',
   ...sumsCs,
+  ...zombieCs,
   ...fightCs,
 };
 export type Key = keyof typeof cs;

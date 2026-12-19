@@ -1,8 +1,12 @@
-# HOMIverse 2.4 test report
+# HOMIverse 2.6 test report
 
 14 December 2026, 2.2: 27 languages, a settings page, translation questions and the English subject. 13 December 2026, 2.1: Homi Fight made simple (one button) and the Admin's recorded voice and battle music added. 12 December 2026, 2.0: Homi Fight added. Earlier the same day: ship sizes and quicker voting. 11 December 2026: after Among Sums, endless topics and the new avatar wardrobe were added (1.1: 10 December, the six games). Everything under "Performed" was really run on the delivered code. Everything not run is listed under "Not tested".
 
 ## Performed
+
+- 2.6: Zombie Outbreak in 3D. 14 tests (13 on the engine: 100 with bots and no bot names, role shares, zombie counts, no secrets on other phones, shift rotation, punishment, alert people cannot be bitten, shooting unmasks and friendly fire stuns, the vote, early ends, every size from 20 to 65 ends within the time; 1 over the network: fewer than 20 need the practice switch, a whole room from lobby to results, an answer through a real connection, the phone never gets the correct option). Simulated 10 games for each size 20, 25 … 65 at three skill levels: at 70 % right answers humans win 40 to 80 % of games, at 85 % 80 to 100 %, at 55 % 10 to 90 %; every game 5 to 7 minutes, no endless loop. Real Chrome with software WebGL: host and two landscape phones (Czech and English) through the gate, the Boss, the tutorial, a shift answered on the phone, a wave, the vote, the Hive Core and results, axe clean; every screen looked at. Fixed on screenshots: people stuck at the door on slow computers, white explosions covering the field, the underground hidden behind earth, the Boss behind the phone's panel, the landing pad off screen, defenders looking as if they stood on the roof, fog hiding the whole base. 148/148 tests; the full real-Chrome suite "no problems" (its first run timed out once on the library's topic filter, which passed on the rerun and alone).
+
+- 2.5: Floor is Lava redrawn: a tile grid during the question; after it a full-screen stage where blocks drop one by one, a lava wave rises and the camera keeps the lava at 1/6 of the screen and the leader at the middle; synthesized music, a final-duel track at two players. Looked at in real Chrome with 14 and 65 players (screenshots at 5 moments per reveal); fixed on them: dark names, overlapping top-3 names at 65, the grid's size. 134/134 tests; the Floor is Lava browser game "no problems".
 
 - 2.4: Floor is Lava. 7 new rule tests (point bands, lava rises, falling, ghost blocks, the calm 4th question, late joiners as ghosts, easy-first order, early end solo and in teams); 133/133 unit and integration tests; a whole 12-question Floor is Lava game in real Chrome with host, 4 phones, pause and reloads: "no problems". Fixed on screenshots: avatars cut off on tall towers.
 
@@ -102,6 +106,7 @@
 
 ## Not tested
 
+- Zombie Outbreak has not been played by real people, and not on real phones or a school projector: the browser test drew 3D in software at about 2 frames a second, so speed on real devices is not measured. Sizes 20 to 65 were played only by simulated bots on the engine, not by 65 real browsers. The 2D version does not exist yet. The Boss's recordings are not in the project until the files are added; until then the browser's own voice speaks.
 - Floor is Lava has not been played by a real class. The balance (3 start blocks, lava capped at +5) is worked out on paper, not watched; 60 towers on one projector were not looked at, only up to 4.
 
 - 2.3 German: the 72 questions follow the Beste Freunde A1.1 table of contents, but no German teacher has checked them against the book.

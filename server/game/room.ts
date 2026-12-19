@@ -9,11 +9,13 @@ import { MODE_IMPL } from './modes/index.ts';
 import { Sums } from './sums.ts';
 import { Fight } from './fight.ts';
 import { FIGHT_DEFAULTS } from '../../shared/fight.ts';
+import { Zombie } from './zombie.ts';
+import { Z_MIN_PLAYERS } from '../../shared/zombie.ts';
 import type { G, GP, Mode, Res, Team } from './types.ts';
 
 const ZERO = { easy: { correct: 0, wrong: 0 }, medium: { correct: 0, wrong: 0 }, hard: { correct: 0, wrong: 0 } };
 // the room waits as long as the slowest phone shows its result, so a wrong answer is still readable
-export const COUNTDOWN_MS = 4000, REVEAL_MS = REVEAL_WRONG_MS;
+export const COUNTDOWN_MS = 4000, REVEAL_MS = REVEAL_WRONG_MS, LAVA_REVEAL_MS = 7000;
 
 export interface RoomDeps {
   toHost(socketId: string, event: string, data: unknown): void;
@@ -47,7 +49,9 @@ export class Room implements G {
   private endsAt = 0; private duration = 0; private left = 0; private phaseAt = 0; private pausedMs = 0; private pausedAt = 0;
   private hostDirty: NodeJS.Timeout | null = null; private allDirty: NodeJS.Timeout | null = null;
   private finished = false; closed = false;
-  sums: Sums | null = null; fight: Fight | null = null; private source: RoomInit['source'];
+  sums: Sums | null = null; fight: Fight | null = null; zombie: Zombie | null = null; private source: RoomInit['source'];
+  /** the special modes with an engine of their own */
+  get engine() { return this.sums ?? this.fight ?? this.zombie; }
 
   constructor(init: RoomInit, private deps: RoomDeps) {
     this.pin = init.pin; this.mode = init.mode; this.settings = init.settings; this.quiz = init.quiz; this.questions = init.questions; this.source = init.source;
@@ -133,7 +137,7 @@ export class Room implements G {
     if (!p) return { ok: false, error: 'no_player' };
     this.players = this.players.filter((x) => x !== p);
     if (ban) this.bannedTokens.add(p.token);
-    this.sums?.remove(p); this.fight?.remove(p);
+    this.sums?.remove(p); this.fight?.remove(p); this.zombie?.remove(p);
     if (p.socketId) this.deps.kick(p.socketId, ban ? 'banned' : 'removed');
     this.broadcast(); this.checkAllDone();
     return { ok: true };
@@ -166,6 +170,7 @@ export class Room implements G {
         const on = this.players.filter((p) => p.connected);
         if (!on.length) return { ok: false, error: 'no_players' };
         if ((this.mode === 'sums' || this.mode === 'fight') && on.length < MIN_PLAYERS) return { ok: false, error: 'need_three' };
+        if (this.mode === 'zombie' && on.length < Z_MIN_PLAYERS && !this.settings.zombie?.trial) return { ok: false, error: 'need_twenty' };
         if (this.teamPlay && on.length > 1 && (!on.some((p) => p.team === 0) || !on.some((p) => p.team === 1))) return { ok: false, error: 'empty_team' };
         this.enter('tutorial'); return { ok: true };
       }
@@ -194,7 +199,7 @@ export class Room implements G {
     this.paused = false;
     // ending in the middle of a question: the open question does not count for anybody
     if (this.phase === 'question') this.round--;
-    this.sums?.end(); this.fight?.end();
+    this.sums?.end(); this.fight?.end(); this.zombie?.end();
     this.finish();
     return { ok: true };
   }
@@ -215,6 +220,7 @@ export class Room implements G {
     this.timer = null;
     if (this.phase === 'countdown' && this.sums) { this.enter('mission'); this.sums.start(); }
     else if (this.phase === 'countdown' && this.fight) { this.enter('mission'); this.fight.start(); }
+    else if (this.phase === 'countdown' && this.zombie) { this.enter('mission'); this.zombie.start(); }
     else if (this.phase === 'countdown') this.startQuestion();
     else if (this.phase === 'question') this.endQuestion();
     else if (this.phase === 'reveal') this.next();
@@ -225,9 +231,10 @@ export class Room implements G {
     this.impl.start(this);
     if (this.mode === 'sums') this.sums = this.newSums();
     if (this.mode === 'fight') this.fight = this.newFight();
+    if (this.mode === 'zombie') this.zombie = this.newZombie();
     for (const p of this.players) this.impl.join(this, p);
     this.startedAt = Date.now();
-    this.enter('countdown', this.sums || this.fight ? ROLE_MS : COUNTDOWN_MS);
+    this.enter('countdown', this.engine ? ROLE_MS : COUNTDOWN_MS);
   }
   private startQuestion() {
     this.round++;
@@ -247,6 +254,16 @@ export class Room implements G {
     const src = this.source!;
     return new Fight(this.players, {
       settings: this.settings.fight ?? FIGHT_DEFAULTS, seed: randomInt(1, 2 ** 31), difficulty: (step) => src.level(step), next: (l) => src.next(l), rand: () => this.rand(),
+      toPlayer: (id, e, d) => this.deps.toPlayer(id, e, d),
+      broadcast: (e, d) => { const ids = this.players.map((p) => p.socketId).filter((x): x is string => !!x); if (this.hostSocket) ids.push(this.hostSocket); if (ids.length) this.deps.toMany(ids, e, d); },
+      refresh: (p) => { if (p) { this.sendPlayer(p); this.hostSoon(); } else this.broadcast(); },
+      over: () => this.finish(), paused: () => this.paused, log: (k, x) => { this.log(k, x); },
+    });
+  }
+  private newZombie() {
+    const src = this.source!;
+    return new Zombie(this.players.filter((p) => p.connected), {
+      seed: randomInt(1, 2 ** 31), difficulty: (step) => src.level(step), next: (l) => src.next(l), rand: () => this.rand(),
       toPlayer: (id, e, d) => this.deps.toPlayer(id, e, d),
       broadcast: (e, d) => { const ids = this.players.map((p) => p.socketId).filter((x): x is string => !!x); if (this.hostSocket) ids.push(this.hostSocket); if (ids.length) this.deps.toMany(ids, e, d); },
       refresh: (p) => { if (p) { this.sendPlayer(p); this.hostSoon(); } else this.broadcast(); },
@@ -302,7 +319,8 @@ export class Room implements G {
     if (after[0] && after[0].p !== leader && after[0].score > 0) this.log('lead', { nick: after[0].p.nick });
     const nowLead = this.teamPlay ? this.leadingTeam() : null;
     if (nowLead !== null && nowLead !== teamLead) this.log('teamLead', { team: nowLead });
-    this.enter('reveal', this.settings.autoAdvance ? REVEAL_MS : 0);
+    // Floor is Lava shows the towers growing and the lava rising, which takes longer than reading an answer
+    this.enter('reveal', this.settings.autoAdvance ? (this.mode === 'lava' ? LAVA_REVEAL_MS : REVEAL_MS) : 0);
   }
   private leadingTeam(): 0 | 1 | null { const a = this.teamScore(0), b = this.teamScore(1); return a === b ? null : a > b ? 0 : 1; }
   private finish() {
@@ -334,7 +352,7 @@ export class Room implements G {
   }
 
   // ───────────── snapshots ─────────────
-  score(p: GP) { return this.startedAt && !((this.sums || this.fight) && this.phase !== 'results') ? Math.round(this.impl.score(this, p)) : 0; }
+  score(p: GP) { return this.startedAt && !(this.engine && this.phase !== 'results') ? Math.round(this.impl.score(this, p)) : 0; }
   teamScore(t: 0 | 1) { return this.startedAt && this.players.some((p) => p.team === t) ? Math.round(this.impl.teamScore(this, t)) : 0; }
   ranking() {
     const tie = (p: GP) => (this.startedAt ? this.impl.tie?.(this, p) ?? 0 : 0);
@@ -368,7 +386,7 @@ export class Room implements G {
     const i = rank.findIndex((r) => r.p === p);
     // phones get the whole list only where they show it
     // Among Sums and Homi Fight draw everybody, so phones need the whole list
-    const players = ['lobby', 'tutorial', 'results', 'mission', 'countdown'].includes(this.phase) && (this.phase !== 'countdown' || this.sums || this.fight) ? base.players : base.players.slice(0, 5);
+    const players = ['lobby', 'tutorial', 'results', 'mission', 'countdown'].includes(this.phase) && (this.phase !== 'countdown' || this.engine) ? base.players : base.players.slice(0, 5);
     return {
       ...base, players,
       me: {
@@ -411,7 +429,7 @@ export class Room implements G {
   close(reason: string) {
     if (this.closed) return;
     this.closed = true;
-    this.sums?.stop(); this.fight?.stop();
+    this.sums?.stop(); this.fight?.stop(); this.zombie?.stop();
     for (const t of [this.timer, this.hostDirty, this.allDirty]) if (t) clearTimeout(t);
     for (const s of [this.hostSocket, ...this.players.map((p) => p.socketId)]) if (s) this.deps.kick(s, reason);
   }

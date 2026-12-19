@@ -8,7 +8,7 @@
 import { fair, gain, members, type G, type GP, type Mode } from '../types.ts';
 
 export const START_TOWER = 3, MAX_RISE = 5;
-type Data = { tower: number; alive: boolean; fell: number; pts: number; blocks: number; helped: number };
+type Data = { tower: number; alive: boolean; fell: number; pts: number; blocks: number; helped: number; got: number };
 const D = (p: GP) => p.data as Data;
 
 /** Points for one answer, 0 to 1000: the faster, the more. With the speed bonus off every right answer is worth 1000. */
@@ -26,22 +26,22 @@ export const lava: Mode = {
   join(g, p) {
     // somebody arriving in the middle of a game starts as a ghost, so nobody can rejoin with a fresh tower
     const late = g.round > 0;
-    p.data = { tower: late ? 0 : START_TOWER, alive: !late, fell: late ? g.round : 0, pts: 0, blocks: 0, helped: 0 } satisfies Data;
+    p.data = { tower: late ? 0 : START_TOWER, alive: !late, fell: late ? g.round : 0, pts: 0, blocks: 0, helped: 0, got: 0 } satisfies Data;
   },
   resolve(g, rs, q) {
     for (const r of rs) {
       const d = D(r.p);
-      d.pts = 0; d.blocks = 0;
+      d.pts = 0; d.blocks = 0; d.got = 0;
       if (!d.alive) continue;
       d.pts = points(r.correct, r.speed, q.speedOn); d.blocks = blocksFor(d.pts);
-      d.tower += d.blocks; gain(r.p, d.blocks);
+      d.tower += d.blocks; d.got = d.blocks; gain(r.p, d.blocks);
     }
     // ghosts: every right answer drops one block on the lowest living tower
     for (const r of rs.filter((x) => x.correct && !D(x.p).alive).sort((a, b) => a.order - b.order)) {
       const pool = alive(g).filter((p) => !g.teamPlay || p.team === r.p.team);
       const low = pool.sort((a, b) => D(a).tower - D(b).tower)[0];
       if (!low) continue;
-      D(low).tower++; D(low).helped++; gain(low, 1); D(r.p).helped++;
+      D(low).tower++; D(low).got++; D(low).helped++; gain(low, 1); D(r.p).helped++;
       r.p.outcome = g.event('lv.ghostHelp', { nick: low.nick });
       low.outcome = g.event('lv.helped');
     }
@@ -68,7 +68,7 @@ export const lava: Mode = {
   teamData: (g, t) => ({ alive: members(g, t).filter((p) => D(p).alive).length }),
   view: (g, p) => ({ ...D(p), lava: g.store.lava, rose: g.store.last, next: nextRise(g), left: alive(g).length }),
   board: (g) => ({
-    lava: g.store.lava, rose: g.store.last, next: nextRise(g),
+    lava: g.store.lava, rose: g.store.last, next: nextRise(g), round: g.round,
     towers: g.players.map((p) => ({ id: p.id, nick: p.nick, avatar: p.avatar, team: p.team, ...D(p) })),
   }),
 };

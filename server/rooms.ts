@@ -20,8 +20,9 @@ function settings(x: any, questions: number, mode: ModeId): RoomSettings {
   return {
     rounds: Number.isInteger(x?.rounds) ? Math.min(questions, Math.max(1, x.rounds)) : Math.min(questions, D.rounds),
     shuffle: b(x?.shuffle, D.shuffle), speedBonus: b(x?.speedBonus, D.speedBonus), timeFactor: pick(x?.timeFactor, [1, 1.5, 2], D.timeFactor),
-    teams: mode === 'sums' || mode === 'fight' ? false : b(x?.teams, defaultTeams(mode)), autoAdvance: b(x?.autoAdvance, D.autoAdvance), chat: b(x?.chat, D.chat), lateJoin: b(x?.lateJoin, D.lateJoin), locked: false,
+    teams: mode === 'sums' || mode === 'fight' || mode === 'zombie' ? false : b(x?.teams, defaultTeams(mode)), autoAdvance: b(x?.autoAdvance, D.autoAdvance), chat: b(x?.chat, D.chat), lateJoin: b(x?.lateJoin, D.lateJoin), locked: false,
     ...(mode === 'sums' ? { sums: sumsSettings(x?.sums) } : {}),
+    ...(mode === 'zombie' ? { zombie: { trial: b(x?.zombie?.trial, false) } } : {}),
     ...(mode === 'fight' ? { fight: { boss: FIGHT_CHOICES.boss.includes(x?.fight?.boss) ? x.fight.boss : FIGHT_DEFAULTS.boss } } : {}),
   };
 }
@@ -76,10 +77,10 @@ export class Rooms {
       const topic = practiceTopic(x.practice.topic), difficulty = x.practice.difficulty as PracticeDifficulty;
       if (!topic || !DIFFICULTIES.includes(difficulty)) return { ok: false, error: 'no_quiz' };
       const focus = Number.isInteger(x.practice.focus) ? x.practice.focus : null;
-      const stream = new Stream(topic, { focus, difficulty, noTrueFalse: modeId === 'sums' || modeId === 'fight' });
+      const stream = new Stream(topic, { focus, difficulty, noTrueFalse: modeId === 'sums' || modeId === 'fight' || modeId === 'zombie' });
       s = settings(x.settings, 40, modeId);
       quiz = { id: 0, title: focus !== null && topic.defs[focus] ? topic.defs[focus].name : topic.name, grade: topic.grade, difficulty };
-      questions = modeId === 'sums' || modeId === 'fight' ? [] : stream.batch(s.rounds);
+      questions = modeId === 'sums' || modeId === 'fight' || modeId === 'zombie' ? [] : stream.batch(s.rounds);
       source = { next: (l) => stream.next(l), level: (step) => (difficulty === 'rising' ? (['easy', 'medium', 'hard'] as Difficulty[])[Math.min(2, step)] : difficulty) };
     } else {
       if (!Number.isInteger(x?.quizId)) return { ok: false, error: 'bad_request' };
@@ -88,7 +89,7 @@ export class Rooms {
       const all = (await getQuestions(this.db, z.id)).filter((q) => ['choice', 'truefalse', 'number'].includes(q.type));
       s = settings(x.settings, all.length, modeId);
       quiz = { id: z.id, title: z.title, grade: z.grade };
-      questions = modeId === 'sums' || modeId === 'fight' ? [] : chooseQuestions(all, s);
+      questions = modeId === 'sums' || modeId === 'fight' || modeId === 'zombie' ? [] : chooseQuestions(all, s);
       // a quiz has an end: Among Sums and Homi Fight cycle through it in a new order each time
       let bag: Question[] = [];
       source = { next: () => { if (!bag.length) bag = [...all].sort(() => randomInt(3) - 1); return bag.pop()!; }, level: () => 'medium' };
@@ -105,8 +106,8 @@ export class Rooms {
     return { ok: true, pin, hostToken: room.hostToken };
   }
   private async record(r: Room) {
-    if (r.sums || r.fight) {
-      const a = (r.sums ?? r.fight)!.answers;
+    if (r.engine) {
+      const a = r.engine.answers;
       if (!a.right && !a.wrong) return;
       await this.db.query(`INSERT INTO games (quiz_id, mode, players, rounds, right_count, wrong_count, seconds) VALUES ((SELECT id FROM quizzes WHERE id=$1),$2,$3,$4,$5,$6,$7)`,
         [r.quiz.id, r.mode, r.players.length, a.right + a.wrong, a.right, a.wrong, Math.round((Date.now() - r.startedAt) / 1000)]);
@@ -207,6 +208,18 @@ export class Rooms {
     // Homi Fight: phones move themselves and answer the shield and comeback questions
     s.on('f:move', (x: any) => { const v = this.player(s); if (v?.r.fight && v.r.phase === 'mission') v.r.fight.move(v.p, x?.x, x?.y, x?.vx, x?.vy); });
     player('f:answer', (r, p, x) => (r.fight && r.phase === 'mission' ? r.fight.answer(p, x?.key, x?.answer) : { ok: false, error: 'not_now' }));
+    // Zombie Outbreak: walking, answering, aiming, biting, voting, messages and pocket items
+    const zb = (e: string, fn: (g: NonNullable<Room['zombie']>, p: any, x: any) => Ack<any>) =>
+      player(e, (r, p, x) => (r.zombie && r.phase === 'mission' ? fn(r.zombie, p, x) : { ok: false, error: 'not_now' }));
+    zb('z:go', (g, p, x) => g.go(p, x?.to));
+    zb('z:answer', (g, p, x) => g.answer(p, x?.key, x?.answer));
+    zb('z:target', (g, p, x) => g.target(p, x?.id ?? null));
+    zb('z:bite', (g, p, x) => g.bite(p, x?.id));
+    zb('z:vote', (g, p, x) => g.vote(p, x?.id));
+    zb('z:msg', (g, p, x) => g.send2(p, x?.to, x?.kind, x?.ref));
+    zb('z:use', (g, p, x) => g.use(p, x?.id));
+    // after (re)connecting, the phone or the big screen asks for everything at once
+    s.on('z:sync', (_x: any, ack?: (a: unknown) => void) => { const r = this.room(s); if (typeof ack === 'function') ack(r?.zombie ? { ok: true, ...r.zombie.sync() } : { ok: false, error: 'not_now' }); });
     player('player:leave', (r, p) => { r.quit(p); s.data.room = null; s.data.role = null; return { ok: true }; });
     s.on('disconnect', () => { const r = this.room(s); if (r) r.leaveSocket(s.id); });
   }

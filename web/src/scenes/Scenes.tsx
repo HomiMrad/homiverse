@@ -6,6 +6,7 @@ import type { HostSnapshot, ModeId, PlayerSnapshot, PublicPlayer, Snapshot } fro
 import { Avatar } from '../components/Avatar.tsx';
 import { Animal, Dino, Icon, UNIT_ICON } from '../components/Creatures.tsx';
 import { useI18n } from '../i18n/index.tsx';
+import { LavaBoard, type Tower } from './Lava.tsx';
 import type { Key } from '../i18n/cs.ts';
 
 export const teamKey = (m: ModeId, t: number) => `team.${m}.${t}` as Key;
@@ -131,35 +132,6 @@ function MyPack({ s }: { s: PlayerSnapshot }) {
 }
 
 // ───────────── Floor is Lava ─────────────
-type Tower = { id: string; nick: string; avatar: PublicPlayer['avatar']; team: 0 | 1 | null; tower: number; alive: boolean; fell: number; pts: number; blocks: number; helped: number };
-type LavaB = { lava: number; rose: number; next: number; towers: Tower[] };
-function LavaHead({ b }: { b: LavaB }) {
-  const { t, num } = useI18n(), left = b.towers.filter((x) => x.alive).length;
-  return <p className="lv-head"><span className="num-pill lv-pill"><Icon id="flame" size={22} />{t('lv.lava', { n: num(b.lava) })}</span><span className="num-pill">{b.next ? t('lv.next', { n: b.next }) : t('lv.rests')}</span><span className="num-pill">{t('lv.left', { n: num(left) })}</span></p>;
-}
-/** Towers in rows, the lava drawn over them: a fallen tower sinks under it, a living one sticks out. */
-function LavaField({ b, compact }: { b: LavaB; compact?: boolean }) {
-  const { t, num } = useI18n(), per = compact ? 30 : 20, rows: Tower[][] = [];
-  for (let i = 0; i < b.towers.length; i += per) rows.push(b.towers.slice(i, i + per));
-  const h = compact ? 110 : rows.length > 2 ? 140 : rows.length > 1 ? 180 : 230, av = compact ? 22 : b.towers.length > 14 ? 30 : 42;
-  // the tallest tower still leaves room for the avatar standing on it
-  const u = (h - av - (compact || b.towers.length > 14 ? 6 : 22)) / Math.max(b.lava + 3, ...b.towers.map((x) => x.tower), 1);
-  return <div className="lv-field" role="img" aria-label={`${t('lv.lava', { n: num(b.lava) })}. ${b.towers.map((x) => `${x.nick} ${x.tower}${x.alive ? '' : ' †'}`).join(', ')}`}>
-    {rows.map((row, i) => <div key={i} className="lv-row" style={{ height: h, ['--u' as string]: `${u}px` }}>
-      {row.map((x) => <div key={x.id} className={`lv-col ${x.alive ? '' : 'out'} ${x.team === null ? '' : `t${x.team}`}`}>
-        <div className="lv-tower" style={{ height: x.tower * u }} />
-        <div className="lv-who" style={{ bottom: x.alive ? x.tower * u : b.lava * u + 6 }}><Avatar a={x.avatar} size={av} scene={false} className={x.alive ? 'bob' : ''} />{!compact && b.towers.length <= 14 && <small>{x.nick}</small>}</div>
-      </div>)}
-      <div className="lv-lava" style={{ height: b.lava * u }} />
-    </div>)}</div>;
-}
-function LavaBoard({ s, compact }: { s: HostSnapshot; compact?: boolean }) {
-  const { t, num } = useI18n(), b = s.board as LavaB;
-  const round = s.phase === 'reveal' && !compact ? [...b.towers].filter((x) => x.pts > 0 || x.alive).sort((a, c) => c.pts - a.pts) : [];
-  return <div className={`lava-board ${compact ? 'compact' : ''}`}><LavaHead b={b} />{s.question?.special && <p className="lv-calm" role="status">{t('special.lava')}</p>}
-    <div className="lv-main"><LavaField b={b} compact={compact} />
-      {round.length > 0 && <div className="lv-round"><h4>{t('lv.round')}</h4><ol>{round.slice(0, 12).map((x) => <li key={x.id}><Avatar a={x.avatar} size={30} scene={false} /><span className="nick">{x.nick}</span><b>{num(x.pts)}</b><span className="lv-plus">+{x.blocks}<Icon id="block" size={18} /></span></li>)}</ol>{round.length > 12 && <p className="small-info">+{num(round.length - 12)}</p>}</div>}</div></div>;
-}
 function MyLava({ s }: { s: PlayerSnapshot }) {
   const { t, num } = useI18n(), d = s.me.data as Tower & { lava: number; next: number; left: number }, u = (160 - 52) / Math.max(d.lava + 3, d.tower, 1), gap = d.tower - d.lava;
   return <div className="my-lava"><div className="lv-row mine" style={{ height: 160, ['--u' as string]: `${u}px` }}><div className={`lv-col ${d.alive ? '' : 'out'}`}><div className="lv-tower" style={{ height: d.tower * u }} /><div className="lv-who" style={{ bottom: d.alive ? d.tower * u : d.lava * u + 6 }}><Avatar a={s.me.avatar} size={44} scene={false} /></div></div><div className="lv-lava" style={{ height: d.lava * u }} /></div>
@@ -195,6 +167,7 @@ export function Backdrop({ mode }: { mode: ModeId }) {
     {mode === 'cyber' && <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><g stroke="#1C5A66" strokeWidth="2">{Array.from({ length: 17 }, (_, i) => <path key={i} d={`M${i * 100} 0v900`} />)}{Array.from({ length: 10 }, (_, i) => <path key={i} d={`M0 ${i * 100}h1600`} />)}</g><g stroke="#5CF2D6" strokeWidth="5" fill="none" className="circuit"><path d="M0 200h300l60 60v240l80 80h260" /><path d="M1600 700h-260l-80-80V380l-60-60h-300" /></g><g fill="#5CF2D6"><circle cx="700" cy="580" r="9" /><circle cx="900" cy="320" r="9" /></g></svg>}
     {mode === 'treasure' && <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"><circle cx="300" cy="170" r="80" fill="#FFF3C9" />{[0, 1, 2, 3].map((i) => <path key={i} className={`wave w${i}`} d={`M-200 ${560 + i * 85}q100-40 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0V900H-200z`} fill={['#5CC4DD', '#3DA9C9', '#248FB3', '#15769A'][i]} />)}<path d="M1180 560q110-70 260 0z" fill="#F3DDB0" /><path d="M1300 530q6-90-10-140M1292 392q-60-20-76 20M1292 392q60-30 84 14M1292 392q-20-46-58-40M1292 392q20-46 58-40" stroke="#2F8A45" strokeWidth="13" fill="none" strokeLinecap="round" /></svg>}
     {mode === 'wild' && <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"><path d="M0 600Q260 420 520 580T1040 540T1600 560V900H0z" fill="#7FCB8B" /><path d="M0 730Q400 620 800 720T1600 700V900H0z" fill="#4FA868" /><g fill="#2F7F4C"><path d="M120 780l60-190 60 190zM220 800l46-150 46 150zM1380 780l60-210 60 210zM1300 800l46-140 46 140z" /></g><g fill="#fff" opacity=".85" className="cloud"><ellipse cx="380" cy="180" rx="100" ry="34" /><ellipse cx="430" cy="154" rx="64" ry="36" /><ellipse cx="1160" cy="120" rx="90" ry="30" /><ellipse cx="1110" cy="98" rx="54" ry="30" /></g></svg>}
+    {mode === 'zombie' && <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"><defs><radialGradient id="zb-glow" cx=".78" cy=".35" r=".5"><stop offset="0" stopColor="#7dff6a" stopOpacity=".55" /><stop offset="1" stopColor="#7dff6a" stopOpacity="0" /></radialGradient></defs><rect width="1600" height="900" fill="#141c18" /><rect width="1600" height="900" fill="url(#zb-glow)" /><circle cx="1250" cy="300" r="90" fill="#3c7a2a" opacity=".8" /><path d="M0 640L220 560 420 600 640 520 900 580 1150 500 1400 560 1600 520V900H0z" fill="#1f2a23" /><path d="M520 640h560l-40-170H560z" fill="#4a514c" /><rect x="740" y="540" width="120" height="100" fill="#2c3136" /><rect x="560" y="455" width="480" height="20" fill="#5d655f" /><rect x="660" y="490" width="280" height="22" fill="#f2c230" /><path d="M0 740h1600v160H0z" fill="#26302a" />{Array.from({ length: 9 }, (_, i) => <g key={i} transform={`translate(${1120 + i * 52} ${690 - (i % 3) * 8})`} fill="#4f6b45"><circle r="13" cy="-46" fill="#8fae7a" /><rect x="-12" y="-34" width="24" height="34" rx="6" /><rect x="10" y="-30" width="22" height="7" rx="3" fill="#8fae7a" /></g>)}</svg>}
     {mode === 'lava' && <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="lv-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1A0B1F" /><stop offset="1" stopColor="#5A1A12" /></linearGradient></defs><rect width="1600" height="900" fill="url(#lv-sky)" /><path d="M0 640L180 420 300 520 470 300 640 560 820 380 1000 600 1180 340 1340 520 1600 400V900H0z" fill="#2B1218" /><path d="M462 300l8-30 10 30zM1172 340l9-34 10 34z" fill="#FF7A2E" />{Array.from({ length: 24 }, (_, i) => <circle key={i} cx={(i * 263) % 1600} cy={180 + ((i * 149) % 420)} r={2 + (i % 3)} fill="#FFB347" opacity=".6" className={i % 3 ? '' : 'twinkle'} style={{ animationDelay: `${i % 5}s` }} />)}<path className="wave w0" d="M-200 800q100-30 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0V900H-200z" fill="#FF5A1F" /><path className="wave w1" d="M-200 840q100-26 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0 200 0V900H-200z" fill="#FFC629" opacity=".7" /></svg>}
   </div>;
 }
@@ -210,6 +183,7 @@ export function ModeArt({ mode }: { mode: ModeId }) {
     {mode === 'cyber' && <><VaultDoor open={3} size={150} /><span className="locks"><Icon id="unlock" size={40} /><Icon id="lock" size={40} /></span></>}
     {mode === 'treasure' && <><Icon id="flag" size={80} /><Icon id="chest" size={86} /><Icon id="flag" size={60} /></>}
     {mode === 'wild' && <><span className="crowned"><Animal id="lynx" size={140} /><Icon id="crown" size={44} /></span><Icon id="paw" size={50} /></>}
+    {mode === 'zombie' && <div className="lv-hero"><Rider a={HERO_A} size={84} /><Icon id="shield" size={58} /></div>}
     {mode === 'lava' && <div className="lv-hero"><span className="stack"><Icon id="block" size={54} /><Icon id="block" size={54} /><Icon id="block" size={54} /></span><Rider a={HERO_A} size={84} /><Icon id="flame" size={64} /></div>}
   </div></div>;
 }

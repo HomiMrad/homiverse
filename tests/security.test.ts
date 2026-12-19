@@ -50,10 +50,10 @@ test('topics: create, edit, protected while used, delete', async () => {
 });
 test('a game mode can be switched off, but never the last one', async () => {
   const set = (m: string, enabled: unknown) => http(srv, 'PUT', `/api/admin/modes/${m}`, { enabled }, cookie);
-  assert.deepEqual((await http(srv, 'GET', '/api/modes')).body.map((m: any) => m.id).sort(), ['cyber', 'dino', 'fight', 'homiquiz', 'lava', 'starforge', 'sums', 'treasure', 'wild']);
+  assert.deepEqual((await http(srv, 'GET', '/api/modes')).body.map((m: any) => m.id).sort(), ['cyber', 'dino', 'fight', 'homiquiz', 'lava', 'starforge', 'sums', 'treasure', 'wild', 'zombie']);
   assert.equal((await set('dino', 'no')).status, 400); assert.equal((await set('nothing', false)).status, 404);
   await set('dino', false); await assert.rejects(host(srv, 'dino'), /mode_off/);
-  for (const m of ['sums', 'fight', 'homiquiz', 'starforge', 'cyber', 'treasure', 'lava']) await set(m, false); assert.equal((await set('wild', false)).body.error, 'last_mode'); for (const m of ['sums', 'fight', 'homiquiz', 'starforge', 'dino', 'cyber', 'treasure', 'lava']) await set(m, true);
+  for (const m of ['sums', 'fight', 'homiquiz', 'starforge', 'cyber', 'treasure', 'lava', 'zombie']) await set(m, false); assert.equal((await set('wild', false)).body.error, 'last_mode'); for (const m of ['sums', 'fight', 'homiquiz', 'starforge', 'dino', 'cyber', 'treasure', 'lava', 'zombie']) await set(m, true);
   assert.equal((await http(srv, 'PUT', '/api/admin/modes/dino', { enabled: false })).status, 401, 'only the administrator');
 });
 test('public pages expose no answers, drafts or secrets', async () => {

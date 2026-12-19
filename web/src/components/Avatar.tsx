@@ -17,7 +17,8 @@ const HAIR = ['#3A2418', '#C2571A', '#1D1B2E', '#E6B445', '#7A3FC4', '#22A699'];
 const OUTFIT = ['#3B4EFF', '#E5402F', '#0A8F72', '#8A2BB5', '#FF8A1F', '#2A1248'];
 export const isHuman = (c: string) => c === 'kid' || c === 'teen';
 export const swatches = (char: string) => (isHuman(char) ? SKIN : [...(FUR[char] ?? FUR.fox), ...EXTRA]).slice(0, 10).map((c) => c[0]);
-const palette = (a: A) => (isHuman(a.char) ? SKIN : [...(FUR[a.char] ?? FUR.fox), ...EXTRA])[a.color] ?? EXTRA[0];
+/** the three colours of an avatar's face or fur, also for the 3D figures */
+export const palette = (a: A) => (isHuman(a.char) ? SKIN : [...(FUR[a.char] ?? FUR.fox), ...EXTRA])[a.color] ?? EXTRA[0];
 
 const eyes = (y = 54, dx = 10, r = 3.6) => <g fill={INK} className="eyes"><circle cx={60 - dx} cy={y} r={r} /><circle cx={60 + dx} cy={y} r={r} /><g fill="#fff"><circle cx={61.3 - dx} cy={y - 1.3} r={r * 0.35} /><circle cx={61.3 + dx} cy={y - 1.3} r={r * 0.35} /></g></g>;
 const smile = (y = 66, w = 6) => <path d={`M${60 - w} ${y}Q60 ${y + w * 0.9} ${60 + w} ${y}`} fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />;

@@ -64,6 +64,9 @@ const MIGRATIONS: string[][] = [[
 ], [
   // 2.4: Floor is Lava
   `INSERT INTO modes (id) VALUES ('lava') ON CONFLICT (id) DO NOTHING`,
+], [
+  // 2.6: Zombie Outbreak
+  `INSERT INTO modes (id) VALUES ('zombie') ON CONFLICT (id) DO NOTHING`,
 ]];
 
 export async function migrate(db: Db) {

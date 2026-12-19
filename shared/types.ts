@@ -12,7 +12,7 @@ export type L = { cs: string; en: string } & Partial<Record<Lang, string>>;
 export type Difficulty = 'easy' | 'medium' | 'hard';
 /** matching / ordering are reserved: the database accepts them, the first release does not play them. */
 export type QuestionType = 'choice' | 'truefalse' | 'number';
-export type ModeId = 'sums' | 'fight' | 'homiquiz' | 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild' | 'lava';
+export type ModeId = 'sums' | 'fight' | 'zombie' | 'homiquiz' | 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild' | 'lava';
 /** mission: Among Sums and Homi Fight run on their own engines, with their own state sent many times a second. */
 export type Phase = 'lobby' | 'tutorial' | 'countdown' | 'question' | 'reveal' | 'mission' | 'results';
 
@@ -56,6 +56,8 @@ export interface RoomSettings {
   sums?: SumsSettings;
   /** Homi Fight only */
   fight?: FightSettings;
+  /** Zombie Outbreak only: a trial lets the host start with fewer than 20 players, bots fill the rest */
+  zombie?: { trial: boolean };
 }
 export interface SumsSettings { minutes: number; physicists: number; tasks: number; killCooldown: number; meetingSeconds: number; confirmEjects: boolean; ship: 'auto' | 'small' | 'medium' | 'large' }
 

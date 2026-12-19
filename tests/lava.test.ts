@@ -54,7 +54,7 @@ test('a ghost keeps answering and drops a block on the lowest living tower; ever
   g.play({ A: 0, B: 0, C: 'wrong' });
   assert.equal(g.d('C').alive, false); g.next();
   g.play({ A: 0, B: 'wrong', C: 0 });
-  assert.equal(g.d('B').tower, 14, 'B was lowest: 13 + 1 from the ghost'); assert.equal(g.out('C'), 'lv.ghostHelp'); assert.equal(g.out('B'), 'lv.helped');
+  assert.equal(g.d('B').tower, 14, 'B was lowest: 13 + 1 from the ghost'); assert.equal((g.d('B') as any).got, 1, 'the big screen drops 1 block on B'); assert.equal((g.d('A') as any).got, 5); assert.equal(g.out('C'), 'lv.ghostHelp'); assert.equal(g.out('B'), 'lv.helped');
   assert.equal(g.board().lava, 6); g.next();
   g.play({ A: 0, B: 0, C: 'none' });
   assert.equal(g.board().lava, 6, 'question 4: the lava rests'); assert.ok(g.room.hostSnapshot().events.some((e) => e.key === 'lv.calm'));

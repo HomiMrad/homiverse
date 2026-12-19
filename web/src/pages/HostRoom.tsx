@@ -1,5 +1,6 @@
+import { useLavaMusic } from '../scenes/Lava.tsx';
 import QRCode from 'qrcode';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { HostPlayer, HostSnapshot, ModeId, PublicPlayer, Snapshot, TeamView } from '../../../shared/types.ts';
 import { Avatar } from '../components/Avatar.tsx';
@@ -13,6 +14,10 @@ import { FightHost, FightHostResults } from '../fight/FightHost.tsx';
 import { Rules } from '../fight/Rules.tsx';
 import { MIN_PLAYERS } from '../../../shared/sums.ts';
 import { ENGINE_MODES } from '../../../shared/modes.ts';
+import { Z_MIN_PLAYERS } from '../../../shared/zombie.ts';
+// the 3D game loads only when it is played
+const ZombieHost = lazy(() => import('../zombie/ZombieHost.tsx').then((m) => ({ default: m.ZombieHost })));
+const ZombieHostResults = lazy(() => import('../zombie/ZombieEnd.tsx').then((m) => ({ default: m.ZombieEnd })));
 const LETTERS = ['A', 'B', 'C', 'D'];
 
 function Qr({ url }: { url: string }) {
@@ -73,8 +78,9 @@ export function TeamWinner({ s }: { s: Snapshot }) { const { t } = useI18n(); if
 
 export function HostRoom() {
   const { t, l } = useI18n(), go = useNavigate(), { state: s, online, gone, chat } = useRoom('host'), [menu, setMenu] = useState<string | null>(null), [ask, setAsk] = useState<'end' | 'close' | null>(null), [tab, setTab] = useState<'board' | 'stats'>('board'), [error, setError] = useState<string | null>(null);
-  const time = useCountdown(s?.remainingMs ?? null, s?.durationMs ?? null, !!s?.paused, s?.phase), count = s?.players.length ?? 0, prev = useRef({ count: 0, phase: '', secs: 0 });
+  const time = useCountdown(s?.remainingMs ?? null, s?.durationMs ?? null, !!s?.paused, s?.phase), count = s?.players.length ?? 0, need = s?.mode === 'zombie' ? (s.settings.zombie?.trial ? 1 : Z_MIN_PLAYERS) : MIN_PLAYERS, prev = useRef({ count: 0, phase: '', secs: 0 });
   useWakeLock();
+  useLavaMusic(s);
   useEffect(() => { if (!s) return; const p = prev.current; if (s.phase === 'lobby' && count > p.count) play('join'); if (s.phase !== p.phase) { if (p.phase && s.phase === 'countdown') play('start'); if (p.phase && s.phase === 'results') play('end'); if (s.phase === 'reveal') play('achieve'); setError(null); } prev.current = { ...p, count, phase: s.phase }; }, [count, s?.phase]);
   useEffect(() => { if (s && !s.paused && ((s.phase === 'question' && time.secs <= 5 && time.secs > 0) || (s.phase === 'countdown' && time.secs > 0))) play('tick'); }, [time.secs]);
   const managed = useMemo(() => s?.players.find((p) => p.id === menu), [s, menu]);
@@ -83,15 +89,15 @@ export function HostRoom() {
   const call = async (e: string, d: object = {}) => { const r = await send(e, d); setError(r.ok ? null : r.error); }, playing = !['lobby', 'tutorial', 'results'].includes(s.phase);
   return <div className={`stage m-${s.mode} ph-${s.phase}`}><Backdrop mode={s.mode} />
     <header className="stage-top"><Logo size={22} /><p className="stage-info"><b>{t(`mode.${s.mode}`)}</b><span>{l(s.quiz.title)}</span></p>{s.phase !== 'lobby' && s.phase !== 'results' && <p className="pin-mini">{t('room.pin')} <b>{s.pin}</b></p>}<div className="top-tools"><LangSwitch /><Prefs /><button type="button" className="icon-btn" aria-label={t('room.full')} title={t('room.full')} onClick={() => { document.fullscreenElement ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.(); }}><svg viewBox="0 0 24 24" width="20" aria-hidden><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg></button></div></header>
-    <main id="main" className={playing && s.mode !== 'fight' ? 'with-side' : ''}>
+    <main id="main" className={playing && s.mode !== 'fight' && s.mode !== 'zombie' ? 'with-side' : ''}>
       {s.phase === 'lobby' && <Lobby s={s} manage={setMenu} chat={chat} />}{s.phase === 'tutorial' && <Tutorial s={s} />}
-      {s.phase === 'results' && <div className="results">{s.round === 0 && !s.board ? <h1>{t('res.noGame')}</h1> : s.mode === 'fight' ? <FightHostResults s={s} /> : <>{s.mode === 'sums' ? <SumsHostResults s={s} /> : s.teams ? <TeamWinner s={s} /> : <h1>{t('res.title')}</h1>}<Podium players={s.players} mode={s.mode} />{s.mode === 'sums' ? <section className="panel"><Board s={s} manage={setMenu} /></section> : <div className="two"><section className="panel"><Board s={s} manage={setMenu} /></section><section className="panel"><Stats s={s} /></section></div>}</>}</div>}
-      {playing && s.mode === 'fight' && <FightHost s={s} />}{playing && s.mode !== 'fight' && <><div className="main-col">{s.mode === 'sums' ? <SumsHost s={s} /> : <>{s.phase === 'countdown' && <p key={time.secs} className="big-count">{Math.max(1, time.secs)}</p>}{s.question && <QuestionView s={s} {...time} />}</>}</div><aside className="panel side"><div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={tab === 'board'} onClick={() => setTab('board')}>{t('side.board')}</button><button type="button" role="tab" aria-selected={tab === 'stats'} onClick={() => setTab('stats')}>{t('side.stats')}</button></div>{tab === 'board' ? <Board s={s} manage={setMenu} /> : <Stats s={s} />}</aside></>}
+      {s.phase === 'results' && <div className="results">{s.round === 0 && !s.board ? <h1>{t('res.noGame')}</h1> : s.mode === 'fight' ? <FightHostResults s={s} /> : s.mode === 'zombie' ? <Suspense fallback={null}><ZombieHostResults /></Suspense> : <>{s.mode === 'sums' ? <SumsHostResults s={s} /> : s.teams ? <TeamWinner s={s} /> : <h1>{t('res.title')}</h1>}<Podium players={s.players} mode={s.mode} />{s.mode === 'sums' ? <section className="panel"><Board s={s} manage={setMenu} /></section> : <div className="two"><section className="panel"><Board s={s} manage={setMenu} /></section><section className="panel"><Stats s={s} /></section></div>}</>}</div>}
+      {playing && s.mode === 'fight' && <FightHost s={s} />}{playing && s.mode === 'zombie' && <Suspense fallback={<p className="center-box">{t('ui.loading')}</p>}>{s.phase === 'countdown' ? <div className="z-black" /> : <ZombieHost s={s} />}</Suspense>}{playing && s.mode !== 'fight' && s.mode !== 'zombie' && <><div className="main-col">{s.mode === 'sums' ? <SumsHost s={s} /> : <>{s.phase === 'countdown' && <p key={time.secs} className="big-count">{Math.max(1, time.secs)}</p>}{s.question && <QuestionView s={s} {...time} />}</>}</div><aside className="panel side"><div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={tab === 'board'} onClick={() => setTab('board')}>{t('side.board')}</button><button type="button" role="tab" aria-selected={tab === 'stats'} onClick={() => setTab('stats')}>{t('side.stats')}</button></div>{tab === 'board' ? <Board s={s} manage={setMenu} /> : <Stats s={s} />}</aside></>}
     </main>
     <footer className="stage-bar"><ErrorNote code={error} />{!online && <p className="error">{t('pg.reconnect')}</p>}{s.paused && <p className="paused" role="status">{t('ctl.paused')}</p>}
       {s.phase === 'lobby' && <><button type="button" className="btn ghost" onClick={() => setAsk('close')}>{t('room.closeRoom')}</button><button type="button" className="btn ghost" onClick={() => call('host:chat', { on: !s.settings.chat })}>{t(s.settings.chat ? 'room.chatOff' : 'room.chatOn')}</button></>}
       {s.phase !== 'results' && <button type="button" className="btn ghost" onClick={() => call('host:lock', { on: !s.settings.locked })}>{t(s.settings.locked ? 'room.unlock' : 'room.lock')}</button>}
-      {s.phase === 'lobby' && ENGINE_MODES.includes(s.mode) && count < MIN_PLAYERS && <p className="paused">{t('err.need_three')}</p>}{s.phase === 'lobby' && <button type="button" className="btn primary big" disabled={!count || (ENGINE_MODES.includes(s.mode) && count < MIN_PLAYERS)} onClick={() => call('host:next')}>{t('room.start')}</button>}{s.phase === 'tutorial' && <button type="button" className="btn primary big" onClick={() => call('host:next')}>{t('room.begin')}</button>}
+      {s.phase === 'lobby' && ENGINE_MODES.includes(s.mode) && count < need && <p className="paused">{t(s.mode === 'zombie' ? 'err.need_twenty' : 'err.need_three')}</p>}{s.phase === 'lobby' && <button type="button" className="btn primary big" disabled={!count || (ENGINE_MODES.includes(s.mode) && count < need)} onClick={() => call('host:next')}>{t('room.start')}</button>}{s.phase === 'tutorial' && <button type="button" className="btn primary big" onClick={() => call('host:next')}>{t('room.begin')}</button>}
       {playing && <><button type="button" className="btn ghost" onClick={() => setAsk('end')}>{t('ctl.end')}</button><button type="button" className="btn" onClick={() => call(s.paused ? 'host:continue' : 'host:pause')}>{t(s.paused ? 'ctl.resume' : 'ctl.pause')}</button>{s.phase !== 'countdown' && !ENGINE_MODES.includes(s.mode) && <button type="button" className="btn primary" disabled={s.paused} onClick={() => call('host:next')}>{t(s.phase === 'question' ? 'ctl.skip' : 'ctl.next')}</button>}</>}
       {s.phase === 'results' && <button type="button" className="btn primary big" onClick={async () => { await send('host:close'); go('/host'); }}>{t('res.again')}</button>}
     </footer>
