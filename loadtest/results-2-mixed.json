@@ -1,0 +1,27 @@
+{
+ "label": "mixed-far-half",
+ "url": "https://homiverse.onrender.com",
+ "mode": "homiquiz",
+ "players": 32,
+ "far": 32,
+ "delay": 0,
+ "jitter": 0,
+ "loss": 0,
+ "joined": 32,
+ "joinErrors": [],
+ "reachedResults": 32,
+ "answers": 192,
+ "answerErrors": 0,
+ "disconnects": 0,
+ "answerAck": {
+  "median": 127,
+  "p95": 133,
+  "max": 162
+ },
+ "questionArrivalSpread": {
+  "median": 4,
+  "p95": 9,
+  "max": 22
+ },
+ "seconds": 60
+}
