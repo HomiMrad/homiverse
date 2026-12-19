@@ -1,0 +1,26 @@
+# Load test from GitHub's own servers (another network, far from Frankfurt). Runs only on the loadtest branch.
+name: load
+on:
+  push:
+    branches: [loadtest]
+permissions:
+  contents: write
+concurrency: load
+jobs:
+  run:
+    if: "!contains(github.event.head_commit.message, '[results]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - name: Where this runner is
+        run: curl -s https://ipinfo.io/json | grep -E '"(city|region|country|org)"' > loadtest/where.txt || true
+      - run: bash loadtest/plan.sh
+      - name: Save results on the branch
+        run: |
+          git config user.name "HOMIverse load test"; git config user.email noreply@anthropic.com
+          git add loadtest; git commit -m "[results] $(date -u +%H:%M)" || exit 0
+          git pull --rebase -q origin loadtest; git push -q origin HEAD:loadtest
