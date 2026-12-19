@@ -1,0 +1,27 @@
+{
+ "label": "lava-65",
+ "url": "https://homiverse.onrender.com",
+ "mode": "lava",
+ "players": 65,
+ "far": 0,
+ "delay": 0,
+ "jitter": 0,
+ "loss": 0,
+ "joined": 65,
+ "joinErrors": [],
+ "reachedResults": 65,
+ "answers": 520,
+ "answerErrors": 0,
+ "disconnects": 0,
+ "answerAck": {
+  "median": 168,
+  "p95": 186,
+  "max": 269
+ },
+ "questionArrivalSpread": {
+  "median": 13,
+  "p95": 27,
+  "max": 37
+ },
+ "seconds": 81
+}

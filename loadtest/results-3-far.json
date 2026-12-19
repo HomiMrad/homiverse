@@ -1,0 +1,27 @@
+{
+ "label": "far-65",
+ "url": "https://homiverse.onrender.com",
+ "mode": "homiquiz",
+ "players": 65,
+ "far": 20,
+ "delay": 300,
+ "jitter": 200,
+ "loss": 5,
+ "joined": 65,
+ "joinErrors": [],
+ "reachedResults": 65,
+ "answers": 390,
+ "answerErrors": 0,
+ "disconnects": 0,
+ "answerAck": {
+  "median": 176,
+  "p95": 1010,
+  "max": 2577
+ },
+ "questionArrivalSpread": {
+  "median": 16,
+  "p95": 465,
+  "max": 1631
+ },
+ "seconds": 68
+}
