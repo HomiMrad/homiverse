@@ -61,6 +61,9 @@ const MIGRATIONS: string[][] = [[
 ], [
   // 2.0: Homi Fight, the boss fight of the whole class
   `INSERT INTO modes (id) VALUES ('fight') ON CONFLICT (id) DO NOTHING`,
+], [
+  // 2.4: Floor is Lava
+  `INSERT INTO modes (id) VALUES ('lava') ON CONFLICT (id) DO NOTHING`,
 ]];
 
 export async function migrate(db: Db) {

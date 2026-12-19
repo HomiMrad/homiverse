@@ -413,3 +413,36 @@ dialog { border: 0; border-radius: 26px; padding: 0; width: min(94vw, 520px); ma
 
 .formula-art { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; font: 900 1.05rem/1.1 var(--display); border-bottom: 10px solid var(--ink); padding-bottom: 14px; color: var(--ink); }
 .formula-art span:nth-child(2) { color: var(--cobalt-deep); }
+
+/* ───────────── Floor is Lava ───────────── */
+.m-lava { --bg: #2b1218; --on: #fff; } .w-lava { --c: #8a1f12; }
+.b-lava.mode-board { background: rgb(26 11 31 / 0.92); color: #fff; }
+.lava-board { display: grid; gap: 12px; }
+.lv-head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.lv-pill { background: #FF5A1F; color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+.lv-calm { justify-self: center; font: 800 1.2rem var(--display); color: #FFC629; }
+.lv-main { display: grid; gap: 18px; }
+.mode-board:not(.compact) .lv-main:has(.lv-round) { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); align-items: start; }
+.lv-field { display: grid; gap: 14px; }
+.lv-row { position: relative; display: flex; align-items: flex-end; gap: 4px; padding: 0 6px; overflow: hidden; border-radius: 14px; background: linear-gradient(#ffffff08, #ffffff14); }
+.lv-col { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.lv-tower { width: min(70%, 46px); border-radius: 4px 4px 0 0; background: repeating-linear-gradient(to top, #B8977C 0 calc(var(--u) - 2px), #5E4636 calc(var(--u) - 2px) var(--u)); box-shadow: inset -6px 0 #8C6F5A; transition: height .8s cubic-bezier(.3,1.4,.6,1); }
+.lv-col.t0 .lv-tower { background: repeating-linear-gradient(to top, #6E86FF 0 calc(var(--u) - 2px), #2C3FA8 calc(var(--u) - 2px) var(--u)); box-shadow: inset -6px 0 #4A5FD0; }
+.lv-col.t1 .lv-tower { background: repeating-linear-gradient(to top, #FFB46E 0 calc(var(--u) - 2px), #A8572C calc(var(--u) - 2px) var(--u)); box-shadow: inset -6px 0 #D0784A; }
+.lv-who { position: absolute; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; transition: bottom .8s cubic-bezier(.3,1.4,.6,1); z-index: 2; }
+.lv-who small { font-size: .75rem; max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-col.out .lv-who { opacity: .45; filter: grayscale(1); }
+.lv-lava { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; background: linear-gradient(#FFC629, #FF5A1F 18px, #C21F0A); box-shadow: 0 -4px 18px #FF5A1Faa; transition: height 1s ease-in .9s; }
+.lv-lava::before { content: ""; position: absolute; inset: -6px 0 auto; height: 12px; background: radial-gradient(circle at 10px 6px, #FFC629 5px, transparent 6px) 0 0 / 26px 12px repeat-x; animation: lv-bubble 2.4s linear infinite; }
+@keyframes lv-bubble { to { background-position-x: 26px; } }
+.lv-round { background: #ffffff12; border-radius: 16px; padding: 12px; }
+.lv-round h4 { margin-bottom: 8px; }
+.lv-round ol { display: grid; gap: 6px; list-style: none; padding: 0; }
+.lv-round li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.lv-round .nick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-plus { display: inline-flex; align-items: center; gap: 2px; color: #FFC629; font-weight: 800; }
+.my-lava { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: center; }
+.my-lava .lv-row { width: 110px; background: #00000022; }
+.lv-warn { color: #FF5A1F; font-weight: 800; }
+.lv-hero { display: flex; align-items: flex-end; gap: 10px; } .lv-hero .stack { display: grid; }
+@media (prefers-reduced-motion: reduce) { .lv-tower, .lv-who, .lv-lava { transition: none; } .lv-lava::before { animation: none; } }

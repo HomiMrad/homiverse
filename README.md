@@ -65,6 +65,7 @@ Every game is played the same way: a question, an answer, and straight on to the
 | **Cyber Vault**, Heist | Each right answer cracks one of 5 locks, a wrong one snaps a lock shut; the first to open the vault takes the prize. | Master key: 2 locks |
 | **Treasure Frontier**, Island Grab | Right answers claim island tiles, the fastest get the best; once the island is full, you take tiles from those who got it wrong. | Treasure map: 2 tiles |
 | **Wild Kingdom**, Pack Hunt | The fastest right answer makes you the alpha, and the alpha catches paw prints from everyone who got it wrong. | Full moon: everything double |
+| **Floor is Lava**, Rising lava | Everyone stands on 3 blocks; a right answer adds 1 to 5 (1000–850 points = 5, 849–700 = 4, 699–550 = 3, 549–400 = 2, less = 1). The lava rises 1, 2, 3, 4, then 5 after each question; a tower it reaches is out, and its player becomes a ghost whose right answers drop blocks on the lowest living tower. Questions go easy, medium, hard. The last one standing wins (in teams: the team with someone left). | The lava rests |
 
 In teams, team totals are scaled to the bigger team, so a team of three can beat a team of four.
 

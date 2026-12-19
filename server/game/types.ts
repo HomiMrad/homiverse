@@ -44,6 +44,8 @@ export interface Mode {
   join(g: G, p: GP): void;
   /** everything happens here: there are no separate game moves */
   resolve(g: G, rs: Res[], q: QInfo): void;
+  /** a mode that can end before the last question says so here */
+  over?(g: G): boolean;
   score(g: G, p: GP): number;
   /** second sort key after the score */
   tie?(g: G, p: GP): number;

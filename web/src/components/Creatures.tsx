@@ -48,6 +48,8 @@ const ICON: Record<string, ReactNode> = {
   lock: <><path d="M13 18v-6a7 7 0 0114 0v6" fill="none" stroke="#8FA3B8" strokeWidth="4" /><rect x="8" y="17" width="24" height="19" rx="4" fill="#FFC629" stroke="#CF9300" strokeWidth="2" /><circle cx="20" cy="25" r="3" fill="#2A1248" /><path d="M20 26v5" stroke="#2A1248" strokeWidth="2.500" /></>,
   unlock: <><path d="M13 18v-6a7 7 0 0113.800-1.700" fill="none" stroke="#8FA3B8" strokeWidth="4" /><rect x="8" y="17" width="24" height="19" rx="4" fill="#5CF2D6" stroke="#0A8F72" strokeWidth="2" /><path d="M14 26l4 4 8-8" fill="none" stroke="#0A5A48" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></>,
   flag: <><path d="M10 4v33" stroke="#7A4A22" strokeWidth="3" strokeLinecap="round" /><path d="M11 6h21l-6 7 6 7H11z" fill="#E5402F" /></>,
+  block: <><path d="M6 12l14-7 14 7v16l-14 7-14-7z" fill="#8C6F5A" /><path d="M6 12l14 7 14-7-14-7z" fill="#B8977C" /><path d="M20 19v16" stroke="#5E4636" strokeWidth="2" /><path d="M6 12l14 7 14-7M6 12v16l14 7 14-7V12" fill="none" stroke="#4A372A" strokeWidth="1.6" strokeLinejoin="round" /></>,
+  flame: <><path d="M20 2q12 12 10 24a10 10 0 01-20 0q-1-8 5-13 0 6 4 7-3-9 1-18z" fill="#FF5A1F" /><path d="M20 18q6 6 5 12a5 5 0 01-10 0q0-5 5-12z" fill="#FFC629" /></>,
   paw: <g fill="#8A5A33"><ellipse cx="20" cy="27" rx="9" ry="8" /><ellipse cx="9" cy="17" rx="4" ry="5" /><ellipse cx="16" cy="9" rx="4" ry="5" /><ellipse cx="24" cy="9" rx="4" ry="5" /><ellipse cx="31" cy="17" rx="4" ry="5" /></g>,
   star: <path d="M20 2l5.400 11.300L38 15l-9 8.600L31.200 36 20 30l-11.200 6L11 23.600 2 15l12.600-1.700z" fill="#FFC629" stroke="#CF9300" strokeWidth="1.800" strokeLinejoin="round" />,
   chest: <><path d="M5 18h30v17H5z" fill="#A8573A" /><path d="M5 18q0-11 15-11t15 11z" fill="#C9774A" /><path d="M5 18h30M5 29h30" stroke="#FFC629" strokeWidth="2.500" /><rect x="17" y="15" width="6" height="8" rx="1.500" fill="#FFC629" stroke="#CF9300" /></>, shield: <path d="M20 3l15 5q1 20-15 29Q4 28 5 8z" fill="#3B9DFF" stroke="#1B4FA8" strokeWidth="2" />, ranger: <><path d="M20 4l5 10 11 1-8 8 2 11-10-5-10 5 2-11-8-8 11-1z" fill={G.gold} stroke={G.dark} strokeWidth="2" /></>,
@@ -55,7 +57,7 @@ const ICON: Record<string, ReactNode> = {
 export const Icon = ({ id, size = 24 }: { id: string; size?: number }) => <svg viewBox="0 0 40 40" width={size} height={size} className="icon" aria-hidden>{ICON[id]}</svg>;
 export const ALL_ICONS = Object.keys(ICON);
 /** the unit each mode counts in */
-export const UNIT_ICON = { sums: 'star', fight: 'shield', homiquiz: 'star', starforge: 'rocket', dino: 'egg', cyber: 'coin', treasure: 'chest', wild: 'paw' } as const;
+export const UNIT_ICON = { sums: 'star', fight: 'shield', homiquiz: 'star', starforge: 'rocket', dino: 'egg', cyber: 'coin', treasure: 'chest', wild: 'paw', lava: 'block' } as const;
 const SH = ['M20 4a16 16 0 100 32 16 16 0 000-32z', 'M6 6h28v28H6z', 'M20 4l17 31H3z', 'M20 2l5.500 12 12.500 1-9.500 8.500L31 37l-11-7-11 7 2.500-13.500L2 15l12.500-1z', 'M14 3h12v11h11v12H26v11H14V26H3V14h11z', 'M27 4a17 17 0 100 32A13 13 0 0127 4z'];
 const SC = ['#FF7A6B', '#5CF2D6', '#FFC629', '#B79CFF', '#7CC4FF', '#FF9FD0'];
 export const Shape = ({ n, size = 34 }: { n: number; size?: number }) => <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden><path d={SH[n]} fill={SC[n]} /></svg>;

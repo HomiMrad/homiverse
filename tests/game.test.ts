@@ -57,9 +57,9 @@ test('50 players fit in one room', async () => {
   assert.equal(h.state.players.length, 50); for (const c of [h, ...ps]) c.close();
 });
 
-test('six rooms run at the same time without mixing', async () => {
+test('a room of every mode runs at the same time without mixing', async () => {
   const games = await Promise.all(MODES.map((m) => playGame(m.id, 12, 4)));
-  assert.equal(new Set(games.map((g) => g.h.pin)).size, 6);
+  assert.equal(new Set(games.map((g) => g.h.pin)).size, MODES.length);
   for (const [i, g] of games.entries()) { assert.equal(g.h.state.mode, MODES[i].id); assert.equal(g.h.state.players.length, 12); assert.deepEqual(g.problems, []); for (const c of [g.h, ...g.ps]) c.close(); }
 });
 
@@ -163,6 +163,8 @@ test('finished games are stored as anonymous totals', async () => {
   assert.equal(g.players, 3); assert.equal(g.right_count + g.wrong_count, 6); assert.doesNotMatch(JSON.stringify(g), /Hráč/); for (const c of [h, ...ps]) c.close();
 });
 test('room PINs are unique', async () => {
+  // earlier tests used up part of this address's room allowance; start the count afresh
+  (srv.rooms as any).creates.hits.clear();
   const c = new Client<HostSnapshot>(srv.base), pins = new Set<string>();
   for (let i = 0; i < 60; i++) { const r = await c.call<{ pin: string }>('host:create', { mode: 'dino', quizId: 1 }); if (r.ok) { pins.add(r.pin); assert.match(r.pin, /^\d{6}$/); } await wait(90); }
   assert.ok(pins.size >= 15); assert.ok([...pins].every((p) => srv.rooms.map.has(p))); c.close();

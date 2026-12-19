@@ -187,7 +187,7 @@ test('Wild in teams: the better pack hunts, the other loses paw prints, nobody c
 });
 
 test('every mode: rank changes are reported and the lead change is logged', () => {
-  for (const m of ['homiquiz', 'starforge', 'dino', 'cyber', 'treasure', 'wild'] as ModeId[]) {
+  for (const m of ['homiquiz', 'starforge', 'dino', 'cyber', 'treasure', 'wild', 'lava'] as ModeId[]) {
     const g = game(m, ['A', 'B']);
     g.play({ A: 0, B: 'wrong' }); g.next(); g.play({ A: 'wrong', B: 0 }); g.next(); g.play({ A: 'wrong', B: 0 });
     const snap = g.room.hostSnapshot(), b = snap.players.find((x) => x.nick === 'B')!;

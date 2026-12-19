@@ -12,7 +12,7 @@ export type L = { cs: string; en: string } & Partial<Record<Lang, string>>;
 export type Difficulty = 'easy' | 'medium' | 'hard';
 /** matching / ordering are reserved: the database accepts them, the first release does not play them. */
 export type QuestionType = 'choice' | 'truefalse' | 'number';
-export type ModeId = 'sums' | 'fight' | 'homiquiz' | 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild';
+export type ModeId = 'sums' | 'fight' | 'homiquiz' | 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild' | 'lava';
 /** mission: Among Sums and Homi Fight run on their own engines, with their own state sent many times a second. */
 export type Phase = 'lobby' | 'tutorial' | 'countdown' | 'question' | 'reveal' | 'mission' | 'results';
 

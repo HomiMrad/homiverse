@@ -1,8 +1,10 @@
-# HOMIverse 2.3 test report
+# HOMIverse 2.4 test report
 
 14 December 2026, 2.2: 27 languages, a settings page, translation questions and the English subject. 13 December 2026, 2.1: Homi Fight made simple (one button) and the Admin's recorded voice and battle music added. 12 December 2026, 2.0: Homi Fight added. Earlier the same day: ship sizes and quicker voting. 11 December 2026: after Among Sums, endless topics and the new avatar wardrobe were added (1.1: 10 December, the six games). Everything under "Performed" was really run on the delivered code. Everything not run is listed under "Not tested".
 
 ## Performed
+
+- 2.4: Floor is Lava. 7 new rule tests (point bands, lava rises, falling, ghost blocks, the calm 4th question, late joiners as ghosts, easy-first order, early end solo and in teams); 133/133 unit and integration tests; a whole 12-question Floor is Lava game in real Chrome with host, 4 phones, pause and reloads: "no problems". Fixed on screenshots: avatars cut off on tall towers.
 
 - 2.3: German grade 6 (9 quizzes, 72 questions, 2 new tests) and physics for grades 6 to 12 (14 quizzes, 112 questions). Type check clean; 122/122 unit and integration tests (3 new for physics, the seeding test now expects maths, English and physics); full real-Chrome suite "no problems"; no page wider than a 390 px phone in cs, en, uk, vi, sl including the grade-12 physics list.
 
@@ -99,6 +101,8 @@
 47. Found on the live site right after deploying 2.2: the new English subject was missing, because the seed only filled a database that was completely empty and the running server already had maths in it. Seeding is now decided per subject, so a new subject reaches a server that has been running for weeks without touching what is already there. A test now seeds a maths-only database, checks English appears, and seeds again to check nothing is duplicated.
 
 ## Not tested
+
+- Floor is Lava has not been played by a real class. The balance (3 start blocks, lava capped at +5) is worked out on paper, not watched; 60 towers on one projector were not looked at, only up to 4.
 
 - 2.3 German: the 72 questions follow the Beste Freunde A1.1 table of contents, but no German teacher has checked them against the book.
 

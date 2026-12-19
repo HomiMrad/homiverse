@@ -52,6 +52,8 @@ export class Room implements G {
   constructor(init: RoomInit, private deps: RoomDeps) {
     this.pin = init.pin; this.mode = init.mode; this.settings = init.settings; this.quiz = init.quiz; this.questions = init.questions; this.source = init.source;
     this.impl = MODE_IMPL[init.mode];
+    // Floor is Lava gets harder as the lava rises: easy questions first, then medium, then hard
+    if (init.mode === 'lava') { const o = { easy: 0, medium: 1, hard: 2 }; this.questions = [...this.questions].sort((a, b) => o[a.difficulty as keyof typeof o] - o[b.difficulty as keyof typeof o]); }
   }
   get rounds() { return this.questions.length; }
   /**
@@ -251,7 +253,7 @@ export class Room implements G {
       over: () => this.finish(), paused: () => this.paused, log: (k, x) => { this.log(k, x); },
     });
   }
-  private next() { if (this.round >= this.rounds) this.finish(); else this.startQuestion(); }
+  private next() { if (this.round >= this.rounds || this.impl.over?.(this)) this.finish(); else this.startQuestion(); }
   private isRight(a: Answer | null): boolean {
     const q = this.question!;
     if (a === null) return false;

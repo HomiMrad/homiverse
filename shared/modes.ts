@@ -10,6 +10,7 @@ export const MODES: { id: ModeId; team: boolean }[] = [
   { id: 'cyber', team: false },
   { id: 'treasure', team: false },
   { id: 'wild', team: false },
+  { id: 'lava', team: false },
 ];
 export const defaultTeams = (m: ModeId) => MODES.find((x) => x.id === m)?.team ?? false;
 export const DEFAULT_SETTINGS: RoomSettings = {
