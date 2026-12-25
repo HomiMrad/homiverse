@@ -1,5 +1,4 @@
 import { sumsCs } from './sums.ts';
-import { zombieCs } from './zombie.ts';
 import { fightCs } from './fight.ts';
 export const cs = {
   'app.tagline': 'Matika, kterou hraje celá třída',
@@ -102,7 +101,6 @@ export const cs = {
   'log.lv.fellMany': 'Do lávy spadlo hráčů: {n}!',
   'log.lv.calm': 'Láva tentokrát odpočívá.',
   ...sumsCs,
-  ...zombieCs,
   ...fightCs,
 };
 export type Key = keyof typeof cs;

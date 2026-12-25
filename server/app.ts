@@ -13,9 +13,13 @@ import { Limiter } from './limit.ts';
 import { log } from './log.ts';
 import { practiceTopics } from './practice.ts';
 import { Rooms } from './rooms.ts';
+import { MODES } from '../shared/modes.ts';
 
 const lan = () => Object.values(networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i!.address)
   .sort((a, b) => Number(b.startsWith('192.168.')) - Number(a.startsWith('192.168.')))[0] ?? null;
+
+/** Games in this version. The database may still hold a row for a removed game (Zombie Outbreak, 2.6 to 2.7), so an older checkpoint keeps working. */
+const LIVE: string[] = MODES.map((m) => m.id);
 
 export async function createApp(db: Db, opt: { timeScale?: number; webDir?: string } = {}) {
   await migrate(db); await seed(db);
@@ -54,7 +58,7 @@ export async function createApp(db: Db, opt: { timeScale?: number; webDir?: stri
   });
   const practice = practiceTopics();
   api.get('/practice', (_q, r) => { r.json(practice); });
-  api.get('/modes', async (_q, r) => { r.json((await db.query(`SELECT id, enabled FROM modes`)).rows); });
+  api.get('/modes', async (_q, r) => { r.json((await db.query<{ id: string; enabled: boolean }>(`SELECT id, enabled FROM modes`)).rows.filter((m) => LIVE.includes(m.id))); });
 
   const a = express.Router();
   a.post('/login', auth.login);
@@ -77,8 +81,9 @@ export async function createApp(db: Db, opt: { timeScale?: number; webDir?: stri
   a.put('/topics/:id', async (q, r) => { r.json({ id: await saveTopic(db, id(q), q.body) }); });
   a.delete('/topics/:id', async (q, r) => { await deleteTopic(db, id(q)); r.json({ ok: true }); });
   a.put('/modes/:mode', async (q, r) => {
+    if (!LIVE.includes(q.params.mode)) throw new Invalid('not_found');
     if (typeof q.body?.enabled !== 'boolean') throw new Invalid('bad_request');
-    if (!q.body.enabled && !(await db.query(`SELECT 1 FROM modes WHERE enabled AND id <> $1`, [q.params.mode])).rows.length) throw new Invalid('last_mode');
+    if (!q.body.enabled && !(await db.query(`SELECT 1 FROM modes WHERE enabled AND id <> $1 AND id = ANY($2)`, [q.params.mode, LIVE])).rows.length) throw new Invalid('last_mode');
     if (!(await db.query(`UPDATE modes SET enabled=$1 WHERE id=$2 RETURNING id`, [q.body.enabled, q.params.mode])).rows.length) throw new Invalid('not_found');
     r.json({ ok: true });
   });

@@ -65,7 +65,7 @@ const MIGRATIONS: string[][] = [[
   // 2.4: Floor is Lava
   `INSERT INTO modes (id) VALUES ('lava') ON CONFLICT (id) DO NOTHING`,
 ], [
-  // 2.6: Zombie Outbreak
+  // 2.6: Zombie Outbreak (removed in 2.8; the row stays, server/app.ts hides it)
   `INSERT INTO modes (id) VALUES ('zombie') ON CONFLICT (id) DO NOTHING`,
 ]];
 

@@ -10,8 +10,6 @@ import { Sums } from './sums.ts';
 import { Fight } from './fight.ts';
 import { FightBots } from './fightBots.ts';
 import { FIGHT_DEFAULTS } from '../../shared/fight.ts';
-import { Zombie } from './zombie.ts';
-import { Z_MIN_PLAYERS } from '../../shared/zombie.ts';
 import type { G, GP, Mode, Res, Team } from './types.ts';
 
 const ZERO = { easy: { correct: 0, wrong: 0 }, medium: { correct: 0, wrong: 0 }, hard: { correct: 0, wrong: 0 } };
@@ -50,9 +48,9 @@ export class Room implements G {
   private endsAt = 0; private duration = 0; private left = 0; private phaseAt = 0; private pausedMs = 0; private pausedAt = 0;
   private hostDirty: NodeJS.Timeout | null = null; private allDirty: NodeJS.Timeout | null = null;
   private finished = false; closed = false;
-  sums: Sums | null = null; fight: Fight | null = null; zombie: Zombie | null = null; fightBots: FightBots | null = null; private source: RoomInit['source'];
+  sums: Sums | null = null; fight: Fight | null = null; fightBots: FightBots | null = null; private source: RoomInit['source'];
   /** the special modes with an engine of their own */
-  get engine() { return this.sums ?? this.fight ?? this.zombie; }
+  get engine() { return this.sums ?? this.fight; }
 
   constructor(init: RoomInit, private deps: RoomDeps) {
     this.pin = init.pin; this.mode = init.mode; this.settings = init.settings; this.quiz = init.quiz; this.questions = init.questions; this.source = init.source;
@@ -138,7 +136,7 @@ export class Room implements G {
     if (!p) return { ok: false, error: 'no_player' };
     this.players = this.players.filter((x) => x !== p);
     if (ban) this.bannedTokens.add(p.token);
-    this.sums?.remove(p); this.fight?.remove(p); this.zombie?.remove(p);
+    this.sums?.remove(p); this.fight?.remove(p);
     if (p.socketId) this.deps.kick(p.socketId, ban ? 'banned' : 'removed');
     this.broadcast(); this.checkAllDone();
     return { ok: true };
@@ -168,8 +166,6 @@ export class Room implements G {
     if (!Number.isInteger(n) || (n as number) < 0) return { ok: false, error: 'bad_request' };
     const people = this.players.filter((p) => !p.bot);
     const want = Math.min(n as number, MAX_PLAYERS - people.length);
-    // Zombie Outbreak fills itself to 100 with its own bots: here the number only lets the game start with fewer than 20
-    if (this.mode === 'zombie') { this.settings.zombie = { trial: want > 0 }; this.zBots = want; this.broadcast(); return { ok: true }; }
     const bots = this.players.filter((p) => p.bot), keep = bots.slice(0, want);
     this.players = [...people, ...keep];
     for (let i = keep.length; i < want; i++) {
@@ -183,8 +179,6 @@ export class Room implements G {
     this.broadcast();
     return { ok: true };
   }
-  /** Zombie Outbreak: bots asked for by the host (its engine adds them itself) */
-  zBots = 0;
   private botTimers: NodeJS.Timeout[] = [];
   /** A bot thinks for a while and is right most of the time, less often on harder questions. */
   private botsAnswer(within = this.duration) {
@@ -208,7 +202,6 @@ export class Room implements G {
         const on = this.players.filter((p) => p.connected);
         if (!on.length) return { ok: false, error: 'no_players' };
         if ((this.mode === 'sums' || this.mode === 'fight') && on.length < MIN_PLAYERS) return { ok: false, error: 'need_three' };
-        if (this.mode === 'zombie' && on.length + this.zBots < Z_MIN_PLAYERS && !this.settings.zombie?.trial) return { ok: false, error: 'need_twenty' };
         if (this.teamPlay && on.length > 1 && (!on.some((p) => p.team === 0) || !on.some((p) => p.team === 1))) return { ok: false, error: 'empty_team' };
         this.enter('tutorial'); return { ok: true };
       }
@@ -238,7 +231,7 @@ export class Room implements G {
     this.paused = false;
     // ending in the middle of a question: the open question does not count for anybody
     if (this.phase === 'question') this.round--;
-    this.sums?.end(); this.fight?.end(); this.zombie?.end(); this.fightBots?.stop();
+    this.sums?.end(); this.fight?.end(); this.fightBots?.stop();
     this.finish();
     return { ok: true };
   }
@@ -259,7 +252,6 @@ export class Room implements G {
     this.timer = null;
     if (this.phase === 'countdown' && this.sums) { this.enter('mission'); this.sums.start(); }
     else if (this.phase === 'countdown' && this.fight) { this.enter('mission'); this.fight.start(); this.fightBots?.start(); }
-    else if (this.phase === 'countdown' && this.zombie) { this.enter('mission'); this.zombie.start(); }
     else if (this.phase === 'countdown') this.startQuestion();
     else if (this.phase === 'question') this.endQuestion();
     else if (this.phase === 'reveal') this.next();
@@ -270,7 +262,6 @@ export class Room implements G {
     this.impl.start(this);
     if (this.mode === 'sums') this.sums = this.newSums();
     if (this.mode === 'fight') { this.fight = this.newFight(); this.fightBots = new FightBots(this.fight, this.players, () => this.rand(), () => this.paused); }
-    if (this.mode === 'zombie') this.zombie = this.newZombie();
     for (const p of this.players) this.impl.join(this, p);
     this.startedAt = Date.now();
     this.enter('countdown', this.engine ? ROLE_MS : COUNTDOWN_MS);
@@ -296,16 +287,6 @@ export class Room implements G {
       settings: this.settings.fight ?? FIGHT_DEFAULTS, seed: randomInt(1, 2 ** 31), difficulty: (step) => src.level(step), next: (l) => src.next(l), rand: () => this.rand(),
       toPlayer: (id, e, d) => this.deps.toPlayer(id, e, d),
       broadcast: (e, d) => { if (e === 'fight') this.fightBots?.see(d as never); const ids = this.players.map((p) => p.socketId).filter((x): x is string => !!x); if (this.hostSocket) ids.push(this.hostSocket); if (ids.length) this.deps.toMany(ids, e, d); },
-      refresh: (p) => { if (p) { this.sendPlayer(p); this.hostSoon(); } else this.broadcast(); },
-      over: () => this.finish(), paused: () => this.paused, log: (k, x) => { this.log(k, x); },
-    });
-  }
-  private newZombie() {
-    const src = this.source!;
-    return new Zombie(this.players.filter((p) => p.connected && !p.bot), {
-      seed: randomInt(1, 2 ** 31), difficulty: (step) => src.level(step), next: (l) => src.next(l), rand: () => this.rand(),
-      toPlayer: (id, e, d) => this.deps.toPlayer(id, e, d),
-      broadcast: (e, d) => { const ids = this.players.map((p) => p.socketId).filter((x): x is string => !!x); if (this.hostSocket) ids.push(this.hostSocket); if (ids.length) this.deps.toMany(ids, e, d); },
       refresh: (p) => { if (p) { this.sendPlayer(p); this.hostSoon(); } else this.broadcast(); },
       over: () => this.finish(), paused: () => this.paused, log: (k, x) => { this.log(k, x); },
     });
@@ -471,7 +452,7 @@ export class Room implements G {
   close(reason: string) {
     if (this.closed) return;
     this.closed = true;
-    this.sums?.stop(); this.fight?.stop(); this.zombie?.stop(); this.fightBots?.stop(); this.clearBots();
+    this.sums?.stop(); this.fight?.stop(); this.fightBots?.stop(); this.clearBots();
     for (const t of [this.timer, this.hostDirty, this.allDirty]) if (t) clearTimeout(t);
     for (const s of [this.hostSocket, ...this.players.map((p) => p.socketId)]) if (s) this.deps.kick(s, reason);
   }

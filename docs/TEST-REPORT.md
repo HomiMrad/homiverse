@@ -1,8 +1,10 @@
-# HOMIverse 2.7 test report
+# HOMIverse 2.8 test report
 
 14 December 2026, 2.2: 27 languages, a settings page, translation questions and the English subject. 13 December 2026, 2.1: Homi Fight made simple (one button) and the Admin's recorded voice and battle music added. 12 December 2026, 2.0: Homi Fight added. Earlier the same day: ship sizes and quicker voting. 11 December 2026: after Among Sums, endless topics and the new avatar wardrobe were added (1.1: 10 December, the six games). Everything under "Performed" was really run on the delivered code. Everything not run is listed under "Not tested".
 
 ## Performed
+
+- 2.8: Zombie Outbreak removed with its tests, so nine games are left. The type check and all remaining unit and integration tests pass.
 
 - 2.7: bots fill a room. 3 new tests: a quiz room with 1 person and 5 bots (adding, changing, removing, refused once the game runs, every bot answers every question and is right most of the time, the game reaches results); Among Sums and Homi Fight start with 1 person and 4 bots (no bot is a physicist, a bot walks to a task and solves a step; a bot hero runs on the course); Zombie Outbreak starts with 1 person and 19 bots and still fills to 100. 151/151 tests. The waiting room's bot panel looked at in Chrome.
 
@@ -108,7 +110,6 @@
 
 ## Not tested
 
-- Zombie Outbreak has not been played by real people, and not on real phones or a school projector: the browser test drew 3D in software at about 2 frames a second, so speed on real devices is not measured. Sizes 20 to 65 were played only by simulated bots on the engine, not by 65 real browsers. The 2D version does not exist yet. The Boss's recordings are not in the project until the files are added; until then the browser's own voice speaks.
 - Floor is Lava has not been played by a real class. The balance (3 start blocks, lava capped at +5) is worked out on paper, not watched; 60 towers on one projector were not looked at, only up to 4.
 
 - 2.3 German: the 72 questions follow the Beste Freunde A1.1 table of contents, but no German teacher has checked them against the book.

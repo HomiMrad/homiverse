@@ -1,5 +1,4 @@
 import { sumsEn } from './sums.ts';
-import { zombieEn } from './zombie.ts';
 import { fightEn } from './fight.ts';
 import type { Key } from './cs.ts';
 /** TypeScript refuses to build if a key is missing here. */
@@ -104,6 +103,5 @@ export const en: Record<Key, string> = {
   'log.lv.fellMany': '{n} players fell into the lava!',
   'log.lv.calm': 'The lava rests this time.',
   ...sumsEn,
-  ...zombieEn,
   ...fightEn,
 };

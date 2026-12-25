@@ -48,13 +48,3 @@ test('Among Sums and Homi Fight start with one person and bots; bots walk to tas
     room.end(); for (const c of [h, a]) c.close();
   }
 });
-
-test('Zombie Outbreak: bots let a small class start; the base fills itself to 100', async () => {
-  const h = await host(srv, 'zombie', { quizId: 30 }), a = await player(srv, h.pin, 'Ema');
-  assert.equal((await h.call('host:next')).ok, false);
-  assert.ok((await h.call('host:bots', { n: 19 })).ok);
-  assert.ok((await h.call('host:next')).ok); assert.ok((await h.call('host:next')).ok);
-  const room = srv.rooms.map.get(h.pin)!; await until(() => !!room.zombie, 8000);
-  assert.equal(room.zombie!.zs.size, 100); assert.equal(room.players.filter((p) => p.bot).length, 0, 'its own bots, not the room\'s');
-  room.end(); for (const c of [h, a]) c.close();
-});
