@@ -27,10 +27,10 @@ export function Rules({ big = false, only }: { big?: boolean; only?: Rule[] }) {
 }
 
 /** The tutorial card on a phone: the rules and a place to try the one button. */
-export function FightTutorial({ avatar, ready }: { avatar: A; ready: () => void }) {
+export function FightTutorial({ mode = 'fight', avatar, ready }: { mode?: 'fight' | 'teacher'; avatar: A; ready: () => void }) {
   const { t } = useI18n(), [hops, setHops] = useState(0);
   const hop = () => { setHops((n) => n + 1); play('jump'); navigator.vibrate?.(20); };
-  return <div className="ptut fight-tut"><h1>{t('mode.fight')}</h1>
+  return <div className="ptut fight-tut"><h1>{t(`mode.${mode}`)}</h1>{mode === 'teacher' && <p>{t('tut.teacher.2')}</p>}
     <Rules />
     <button type="button" className={`try ${hops ? 'tried' : ''}`} onPointerDown={(e) => { e.preventDefault(); hop(); }} onClick={(e) => { if (e.detail === 0) hop(); }}>
       <span key={hops} className={hops ? 'hero hop' : 'hero'}><Avatar a={avatar} size={78} scene={false} /></span>

@@ -22,7 +22,7 @@ export const SUBJECTS: SubjectInfo[] = [
   { slug: 'chemistry', sign: 'H₂O', grades: [8, 9], colour: '#8b2a86', name: n('Chemie', 'Chemistry', 'Chémia', 'Chemia', 'Хімія', 'Hóa học', 'Chemie', 'Химия') },
   { slug: 'computing', sign: '</>', grades: [4, 9], colour: '#2b3a55', name: n('Informatika', 'Computer science', 'Informatika', 'Informatyka', 'Інформатика', 'Tin học', 'Informatik', 'Информатика') },
   { slug: 'civics', sign: '§', grades: [6, 9], colour: '#5a4a9c', name: n('Občanka', 'Civics', 'Občianska náuka', 'Wiedza o społeczeństwie', 'Громадянська освіта', 'Giáo dục công dân', 'Politische Bildung', 'Обществознание') },
-  { slug: 'money', sign: '100 Kč', grades: [5, 9], colour: '#1d6b57', name: n('Finanční gramotnost', 'Money skills', 'Finančná gramotnosť', 'Finanse', 'Фінансова грамотність', 'Kiến thức tài chính', 'Finanzwissen', 'Финансовая грамотность') },
+  { slug: 'money', sign: '100', grades: [5, 9], colour: '#1d6b57', name: n('Finanční gramotnost', 'Money skills', 'Finančná gramotnosť', 'Finanse', 'Фінансова грамотність', 'Kiến thức tài chính', 'Finanzwissen', 'Финансовая грамотность') },
   { slug: 'music', sign: '♪ ♫', grades: [1, 9], colour: '#b0246a', name: n('Hudebka', 'Music', 'Hudobná výchova', 'Muzyka', 'Музика', 'Âm nhạc', 'Musik', 'Музыка') },
   { slug: 'art', sign: '● ▲ ■', grades: [1, 9], colour: '#b8480f', name: n('Výtvarka', 'Art', 'Výtvarná výchova', 'Plastyka', 'Мистецтво', 'Mỹ thuật', 'Kunst', 'Искусство') },
   { slug: 'health', sign: '155', grades: [6, 9], colour: '#c0283f', name: n('Zdraví a první pomoc', 'Health and first aid', 'Zdravie a prvá pomoc', 'Zdrowie i pierwsza pomoc', 'Здоров’я і перша допомога', 'Sức khỏe và sơ cứu', 'Gesundheit und Erste Hilfe', 'Здоровье и первая помощь') },
@@ -30,7 +30,7 @@ export const SUBJECTS: SubjectInfo[] = [
   { slug: 'spanish', sign: '¡Hola!', grades: [7, 9], colour: '#a35200', name: n('Španělština', 'Spanish', 'Španielčina', 'Hiszpański', 'Іспанська', 'Tiếng Tây Ban Nha', 'Spanisch', 'Испанский') },
   { slug: 'french', sign: 'Ça va ?', grades: [7, 9], colour: '#2450a8', name: n('Francouzština', 'French', 'Francúzština', 'Francuski', 'Французька', 'Tiếng Pháp', 'Französisch', 'Французский') },
   { slug: 'russian', sign: 'Привет', grades: [7, 9], colour: '#6b3a7d', name: n('Ruština', 'Russian', 'Ruština', 'Rosyjski', 'Російська', 'Tiếng Nga', 'Russisch', 'Русский') },
-  { slug: 'exams', sign: '9 → SŠ', grades: [9, 9], colour: '#3a3f4b', name: n('Přijímačky na střední', 'Entrance exams', 'Prijímačky na strednú', 'Egzaminy wstępne', 'Вступні іспити', 'Ôn thi vào cấp ba', 'Aufnahmeprüfung', 'Вступительные экзамены') },
+  { slug: 'exams', sign: '9 → 10', grades: [9, 9], colour: '#3a3f4b', name: n('Přijímačky na střední', 'Entrance exams', 'Prijímačky na strednú', 'Egzaminy wstępne', 'Вступні іспити', 'Ôn thi vào cấp ba', 'Aufnahmeprüfung', 'Вступительные экзамены') },
   { slug: 'general', sign: '? !', grades: [1, 9], colour: '#6a4b00', name: n('Všeobecné znalosti', 'General knowledge', 'Všeobecné vedomosti', 'Wiedza ogólna', 'Загальні знання', 'Kiến thức chung', 'Allgemeinwissen', 'Общие знания') },
 ];
 export const subjectInfo = (slug: string) => SUBJECTS.find((x) => x.slug === slug);

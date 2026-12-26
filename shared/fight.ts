@@ -204,6 +204,8 @@ export interface FightTick {
   mn: [number, number, number][];
   /** shots: shooter, target x, target y */
   sh: [string, number, number][];
+  /** only when the teacher plays the Admin: ms until the laser, the stomp and the small admins are ready, -1 when not possible now */
+  cd?: [number, number, number];
   say: number; sayN: number;
 }
 export interface FightProblem {

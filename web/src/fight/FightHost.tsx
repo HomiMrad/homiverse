@@ -4,14 +4,14 @@ import type { Avatar as A, HostSnapshot } from '../../../shared/types.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import type { Key } from '../i18n/cs.ts';
-import { play } from '../lib.ts';
+import { play, send } from '../lib.ts';
 import { Admin } from './Admin.tsx';
 import { music, voice } from './audio.ts';
 import * as D from './draw.ts';
 import { ARENA_STAGES, awards, DimensionBg, drawWorld, fmt, STAT_KEYS, statLabel, useFightFeed, warnMs } from './FightPlay.tsx';
 import { Rules } from './Rules.tsx';
 
-interface Hud { st: FightTick['st']; hp: number; max: number; shield: number; shieldMax: number; shieldSecs: number; sec: number; left: number | null; crew: [string, number, boolean][]; dots: [string, number][]; W: number; gates: number; gx: number[]; cue: boolean }
+interface Hud { st: FightTick['st']; hp: number; max: number; shield: number; shieldMax: number; shieldSecs: number; sec: number; left: number | null; crew: [string, number, boolean][]; dots: [string, number][]; W: number; gates: number; gx: number[]; cue: boolean; cd: [number, number, number] | null }
 
 /** The big screen: the whole arena, or the front of the class on the run, with the Admin, his voice and the music. */
 export function FightHost({ s }: { s: HostSnapshot }) {
@@ -54,7 +54,7 @@ export function FightHost({ s }: { s: HostSnapshot }) {
       const h2: Hud = {
         st: tk.st, hp: tk.b[0], max: tk.b[1], shield: tk.b[2], shieldMax: tk.b[3], shieldSecs: tk.b[8], sec: tk.sec, left: tk.left === null ? null : Math.ceil(tk.left / 1000),
         crew: [...tk.ps.map((p) => [p[0], p[4], false] as [string, number, boolean]), ...tk.dn.map((x) => [x[0], 0, true] as [string, number, boolean])],
-        dots: arena ? [] : tk.ps.map((p) => [p[0], Math.round(p[1])]), W: lv.W, gates: tk.gates, gx: lv.gates, cue: sweep,
+        dots: arena ? [] : tk.ps.map((p) => [p[0], Math.round(p[1])]), W: lv.W, gates: tk.gates, gx: lv.gates, cue: sweep, cd: tk.cd ? (tk.cd.map((x) => (x < 0 ? -1 : Math.ceil(x / 500) / 2)) as [number, number, number]) : null,
       };
       const hk = JSON.stringify(h2); if (hk !== hudKey.current) { hudKey.current = hk; setHud(h2); }
     };
@@ -85,10 +85,19 @@ export function FightHost({ s }: { s: HostSnapshot }) {
       {st === 'lost' && <div className="fight-card lost big"><h1>{t('fight.lost')}</h1></div>}
       {st === 'run' && h && <div className="minimap" aria-hidden>{h.gx.map((x, i) => <i key={i} className={`gate ${h.gates & (1 << i) ? 'open' : ''}`} style={{ left: `${(x / h.W) * 100}%` }} />)}{h.dots.map(([id, x]) => { const p = byId.get(id); return p ? <span key={id} style={{ left: `${(x / h.W) * 100}%` }}><Avatar a={p.avatar} size={24} scene={false} /></span> : null; })}</div>}
     </div>
-    <aside className="fh-crew"><h2>{t('fight.players')}</h2>{h && <p className="small">{t('fight.alive', { n: h.crew.filter((c) => !c[2]).length, m: h.crew.length })}</p>}
+    <aside className="fh-crew">{s.mode === 'teacher' && <BossPad cd={h?.cd ?? null} st={st} paused={s.paused} />}<h2>{t('fight.players')}</h2>{h && <p className="small">{t('fight.alive', { n: h.crew.filter((c) => !c[2]).length, m: h.crew.length })}</p>}
       <ul>{(h?.crew ?? []).map(([id, hearts, down]) => { const p = byId.get(id); return p ? <li key={id} className={down ? 'down' : ''}><Avatar a={p.avatar} size={36} /><b>{p.nick}</b><span className="mini-hearts" role="img" aria-label={t('fight.hearts', { n: hearts })}>{Array.from({ length: MAX_HEARTS }, (_, i) => <i key={i} className={i < hearts ? 'on' : ''} />)}</span></li> : null; })}</ul>
       <ul className="feed">{s.events.filter((e) => e.key.startsWith('fight.')).slice(-4).map((e) => <li key={e.id}>{event('log', e, s.mode)}</li>)}</ul></aside>
   </div>;
+}
+/** The teacher plays the Admin: four buttons, also on the keys 1 to 4. */
+function BossPad({ cd, st, paused }: { cd: Hud['cd']; st: FightTick['st']; paused: boolean }) {
+  const { t } = useI18n(), [sent, setSent] = useState<string | null>(null), acts = ['laser', 'stomp', 'minions', 'laugh'] as const;
+  const ready = (i: number) => !paused && (st === 'run' || st === 'fight') && (i === 3 || (!!cd && cd[i] === 0));
+  const go = async (i: number) => { if (!ready(i)) return; setSent(acts[i]); setTimeout(() => setSent(null), 500); await send('host:boss', { act: acts[i] }); };
+  const last = useRef(go); last.current = go;
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.repeat || (e.target as Element).closest?.('input,select,dialog')) return; const i = ['1', '2', '3', '4'].indexOf(e.key); if (i >= 0) void last.current(i); }; document.addEventListener('keydown', f); return () => document.removeEventListener('keydown', f); }, []);
+  return <section className="boss-pad" aria-label={t('boss.you')}><h2>{t('boss.you')}</h2><div>{acts.map((a, i) => <button key={a} type="button" className={`bp-${a} ${sent === a ? 'sent' : ''}`} disabled={!ready(i)} onClick={() => void go(i)}><kbd>{i + 1}</kbd><b>{t(`boss.${a}`)}</b><small>{i < 3 && cd && cd[i] > 0 && cd[i] < 9 ? `${Math.ceil(cd[i])} s` : ''}</small></button>)}</div><p className="small">{t('boss.hint')}</p></section>;
 }
 /** sound effects on the big screen, from what changed between two ticks */
 function sounds(a: FightTick | null, b: FightTick) {

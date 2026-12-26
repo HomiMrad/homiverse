@@ -21,6 +21,7 @@ const FIGHT_SECONDS = [205, 240, 275];
 const FIRE_MS = 450, WRONG_LOCK_MS = 1500, SHIELD_MS = 45000, LINE_GAP = 3800;
 const SHIELD_AT = [0.7, 0.4, 0.15], SHIELD_SIZE = [1, 1.4, 1.8], DIFF_K = [1, 1.25, 1.5];
 /** the floor laser: a warning that fills up, then it burns for a moment */
+const IDLE_MS = 7000;
 const WARN = [1400, 1200, 1050], BURN_MS = 400;
 /** small admins: how far a hero's gun reaches them, how far apart they walk */
 const MINION_RANGE = 7, MINION_GAP = 1.3;
@@ -39,7 +40,9 @@ interface Minion { id: number; x: number; hp: number; max: number }
 /** something reached a player: they are safe if they were in the air at any moment from `from` to `to` */
 interface Threat { x: FP; from: number; to: number }
 export interface FightDeps {
-  settings: FightSettings; seed: number; difficulty: (step: number) => Difficulty; next(level: Difficulty): Question;
+  settings: FightSettings; seed: number;
+  /** the teacher plays the Admin: his attacks wait for a command, and only come by themselves when nobody gives one */
+  manual?: boolean; difficulty: (step: number) => Difficulty; next(level: Difficulty): Question;
   toPlayer(socketId: string, event: string, data: unknown): void;
   /** the shared state of one tick, to every phone and the big screen at once */
   broadcast(event: string, data: unknown): void;
@@ -141,7 +144,7 @@ export class Fight {
     for (const x of live) if (x.inv <= 0 && onSpike(this.course, x.x, x.y)) this.hurt(x);
     // the Admin burns the floor where somebody will be in a moment
     this.laserCd -= dt;
-    if (this.laserCd <= 0 && live.length) {
+    if (this.go('laser', this.laserCd) && live.length) {
       const waiting = live.filter((x) => x.x >= sec.zone), pool = waiting.length && this.dp.rand() < 0.6 ? waiting : live;
       const target = pool.reduce((a, b) => (b.targeted < a.targeted ? b : a), pool[Math.floor(this.dp.rand() * pool.length)]);
       target.targeted = this.clock + this.dp.rand() * 3000;
@@ -207,9 +210,9 @@ export class Fight {
         this.breakShield(false);
       }
     } else {
-      if (b.act === 'none') { b.next -= dt; if (b.next <= 0) this.attack(); } else this.actTick(dt);
+      if (b.act === 'none') { b.next -= dt; if (this.go('attack', b.next)) this.attack(); } else this.actTick(dt);
       b.minions -= dt;
-      if (b.minions <= 0) this.summon();
+      if (this.go('minions', b.minions)) this.summon();
       this.minionsTick(dt);
       this.wavesTick(dt);
     }
@@ -221,7 +224,8 @@ export class Fight {
   }
   /** a floor laser or a stomp; in his second half the stomp sends two waves */
   private attack() {
-    const b = this.boss, act: Act = this.lastAct === 'sweep' ? (this.dp.rand() < 0.75 ? 'slam' : 'sweep') : this.lastAct === 'slam' ? (this.dp.rand() < 0.75 ? 'sweep' : 'slam') : (this.dp.rand() < 0.5 ? 'sweep' : 'slam');
+    const b = this.boss, order = this.order; this.order = null;
+    const act: Act = order === 'laser' ? 'sweep' : order === 'stomp' ? 'slam' : this.lastAct === 'sweep' ? (this.dp.rand() < 0.75 ? 'slam' : 'sweep') : this.lastAct === 'slam' ? (this.dp.rand() < 0.75 ? 'sweep' : 'slam') : (this.dp.rand() < 0.5 ? 'sweep' : 'slam');
     b.act = act; b.actT = 0; this.lastAct = act;
     if (act === 'sweep') {
       this.lasers.push({ id: ++this.id, x0: 0.5, x1: WALL_X, warn: Math.round(WARN[this.d] * (b.half ? 0.9 : 1)), live: BURN_MS, t: 0, seen: new Set() });
@@ -231,6 +235,32 @@ export class Fight {
       this.waves.push({ x: WALL_X - 0.5, wait: 800 });
       if (b.half) this.waves.push({ x: WALL_X - 0.5, wait: 800 + [900, 800, 700][this.d] });
     }
+  }
+  private order: 'laser' | 'stomp' | 'minions' | null = null;
+  /** Is it time? By the clock, or by the teacher's command; a teacher who hesitates gets some help. */
+  private go(what: 'laser' | 'attack' | 'minions', cd: number) {
+    if (!this.dp.manual) return cd <= 0;
+    if (cd > 0) return false;
+    const mine = what === 'attack' ? this.order === 'laser' || this.order === 'stomp' : this.order === what;
+    if (mine && what !== 'attack') this.order = null;
+    return mine || cd <= -(what === 'minions' ? 2 * IDLE_MS : IDLE_MS);
+  }
+  /** a button on the teacher's screen */
+  command(act: unknown): Ack {
+    if (!this.dp.manual || this.dp.paused()) return { ok: false, error: 'not_now' };
+    if (act === 'laugh') { if (this.lineCd > 0) return { ok: false, error: 'not_now' }; this.say(this.anyOf('laugh', 'children', 'slow', 'allYouGot', 'whoSaves')); return { ok: true }; }
+    if (act !== 'laser' && act !== 'stomp' && act !== 'minions') return { ok: false, error: 'bad_request' };
+    const b = this.boss, ready = this.stage === 'run' ? act === 'laser' && this.laserCd <= 0 : this.stage === 'fight' && !b.shield && (act === 'minions' ? b.minions <= 0 : b.act === 'none' && b.next <= 0);
+    if (!ready || this.order) return { ok: false, error: 'not_now' };
+    this.order = act; return { ok: true };
+  }
+  /** for the teacher's buttons: ms until each attack is ready, -1 when it cannot be used now */
+  private cooldowns(): [number, number, number] {
+    const b = this.boss, ms = (x: number) => Math.max(0, Math.round(x));
+    if (this.stage === 'run') return [ms(this.laserCd), -1, -1];
+    if (this.stage !== 'fight' || b.shield) return [-1, -1, -1];
+    const a = b.act === 'none' ? ms(b.next) : 9999;
+    return [a, a, ms(b.minions)];
   }
   private actTick(dt: number) {
     const b = this.boss; b.actT += dt;
@@ -282,6 +312,7 @@ export class Fight {
     x.fire = FIRE_MS;
   }
   private raiseShield() {
+    this.order = null;
     const b = this.boss, live = this.alive(), idx = b.shields;
     const max = Math.max(2, Math.ceil(Math.max(1, live.length) * SHIELD_SIZE[idx] * DIFF_K[this.d]));
     b.shield = { left: max, max, time: SHIELD_MS, idx };
@@ -461,7 +492,7 @@ export class Fight {
       lz: this.lasers.map((l) => [l.id, round(l.x0), round(l.x1), FLOOR_BAND[0], FLOOR_BAND[1], l.t >= l.warn ? 1 : 0, round(Math.min(1, l.t / l.warn))]),
       wv: this.waves.filter((w) => w.wait <= 0).map((w) => round(w.x)),
       mn: this.minions.map((m) => [m.id, round(m.x), round(m.hp / m.max)]),
-      sh: this.shots, say: this.sayId, sayN: this.sayN,
+      ...(this.dp.manual ? { cd: this.cooldowns() } : {}), sh: this.shots, say: this.sayId, sayN: this.sayN,
     };
     this.dp.broadcast('fight', t);
     for (const x of all) {

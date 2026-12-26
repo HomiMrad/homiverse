@@ -1,5 +1,6 @@
 import { sumsCs } from './sums.ts';
 import { fightCs } from './fight.ts';
+import { crewCs } from './crew.ts';
 export const cs = {
   'app.tagline': 'Matika, kterou hraje celá třída',
   'nav.play': 'Hrát', 'nav.host': 'Hostovat hru', 'nav.join': 'Připojit se', 'nav.quizzes': 'Kvízy', 'nav.main': 'Hlavní nabídka', 'nav.home': 'HOMIverse, domů', 'nav.skip': 'Přejít na obsah',
@@ -13,7 +14,7 @@ export const cs = {
   'home.pin': 'PIN hry', 'home.joinBtn': 'Připojit se ke hře', 'home.hostBtn': 'Hostovat hru', 'home.exploreBtn': 'Prohlédnout kvízy', 'home.noAccount': 'Bez registrace. Hostovat může kdokoli s počítačem.',
   'home.demoQ': 'Zkus to hned: kam skočí liška?', 'home.demoRight': 'Přesně tam!', 'home.demoWrong': 'Vedle. Zkus to ještě jednou.', 'home.demoNext': 'Další příklad',
   'home.howTitle': 'Jak to funguje', 'home.how1': 'Otevři HOMIverse na počítači a vyber kvíz a herní režim.', 'home.how2': 'Hráči naskenují QR kód nebo zadají PIN a vytvoří si postavu.', 'home.how3': 'Odpovídejte, plánujte a sledujte živé pořadí na tabuli.',
-  'home.modesTitle': 'Devět her, jedna třída',
+  'home.modesTitle': 'Třináct her, jedna třída',
   'lib.grades': '{a}.–{b}. třída', 'home.subjectsTitle': 'Předměty',
   'play.title': 'Jak chceš hrát?', 'play.joinTitle': 'Mám PIN', 'play.joinText': 'Připoj se ke hře, kterou někdo hostuje.', 'play.hostTitle': 'Chci hostovat', 'play.hostText': 'Spusť hru na počítači nebo tabuli a pozvi ostatní.',
   'foot.privacy': 'Ochrana soukromí', 'foot.terms': 'Podmínky používání', 'foot.admin': 'Správa',
@@ -102,5 +103,6 @@ export const cs = {
   'log.lv.calm': 'Láva tentokrát odpočívá.',
   ...sumsCs,
   ...fightCs,
+  ...crewCs,
 };
 export type Key = keyof typeof cs;

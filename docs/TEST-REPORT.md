@@ -1,8 +1,10 @@
-# HOMIverse 2.9 test report
+# HOMIverse 3.0 test report
 
 14 December 2026, 2.2: 27 languages, a settings page, translation questions and the English subject. 13 December 2026, 2.1: Homi Fight made simple (one button) and the Admin's recorded voice and battle music added. 12 December 2026, 2.0: Homi Fight added. Earlier the same day: ship sizes and quicker voting. 11 December 2026: after Among Sums, endless topics and the new avatar wardrobe were added (1.1: 10 December, the six games). Everything under "Performed" was really run on the delivered code. Everything not run is listed under "Not tested".
 
 ## Performed
+
+- 3.0: Homi Robot, Smyčka, Blackout and Učitel je Admin. 11 new tests: the rules of each game, pauses, late joiners, people who leave, a whole room over the network for all four, and balance with bot classes of 3, 12, 25 and 60 that get 72 % right. 154/154 unit and integration tests. Each game played in real Chrome on a host screen and four phones (Czech, English, Ukrainian, one 360 px wide) with a mistake, a pause and reloads. Found and fixed: two quick filter changes in the library could lose the first one; long words broke in the middle on phone answer buttons. Not tested: real classes, real phones.
 
 - 2.9: twenty new subjects or new grades, 145 quizzes and 1,160 questions. 7 new tests: every question has four different options (or a truth or a number), an explanation, Czech and English text, no repeats within a subject, no Czech left in the English, the grades on the home page match the database, 33 calculated answers are recomputed. A database that already had English gets the missing grades and nothing twice. Questions whose right answer stood out by its length were rewritten (70). Not checked: no teacher has read the questions yet.
 

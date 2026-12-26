@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { MODES as ALL_MODES } from '../shared/modes.ts';
+import { ENGINE_MODES, MODES as ALL_MODES } from '../shared/modes.ts';
 // Among Sums and Homi Fight have no questions in rounds; they have their own tests (sums, fight)
-const MODES = ALL_MODES.filter((m) => m.id !== 'sums' && m.id !== 'fight');
+const MODES = ALL_MODES.filter((m) => !ENGINE_MODES.includes(m.id));
 import type { HostSnapshot, ModeId } from '../shared/types.ts';
 import { Client, host, player, right, startServer, until, wait, wrong, type Srv } from './helpers.ts';
 

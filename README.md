@@ -19,7 +19,7 @@ The black window shows the **administrator code** on the very first start. Write
 **Not enough players?** In the waiting room, *Fill with bots* adds as many bots as you want (up to 65 in the room; 0 takes them out, *Fill to the minimum* adds just enough). Bots play by themselves in every game: in the quiz games they answer after some thinking, right most of the time (less on hard questions); in Among Sums they walk to their tasks, solve them and vote (a bot is never a physicist); in Homi Fight they run, jump at the danger and answer revive and shield problems.
 
 1. **Topic.** Pick a subject. For maths, pick a grade and a topic, for example *Negative numbers*; for the other subjects, pick a quiz. Problems are generated fresh for every game, so a class never runs out and never sees the same problem twice in one game. Negative numbers can be narrowed to one part (adding, the number line, word problems…). Quizzes written in the administration appear under their subject and under **All quizzes**.
-2. **Game.** Among Sums, Homi Fight or one of the six quiz games.
+2. **Game.** Among Sums, Homi Fight, Homi Robot, Smyčka, Blackout, Učitel je Admin or one of the seven quiz games.
 3. **Difficulty.** Easy, medium, hard, or getting harder.
 
 ## Among Sums
@@ -35,6 +35,15 @@ A spaceship mission for 3 or more players, about 10 minutes.
 - Knocked-out mathematicians become ghosts and can still finish their tasks.
 - The big screen shows the ship, the repair bar, alarms and the meetings, never where anybody is.
 - Settings: ship size, length (6 to 15 minutes), number of physicists, tasks per player, ruler recharge, meeting length, whether the role of a voted-out player is revealed.
+
+## The crew games (3.0)
+
+The whole class plays together; everybody answers at their own pace. From 3 players, with bots if needed. The teacher picks easy, medium or hard. Rules in `server/game/crew.ts`, numbers in `shared/crew.ts`.
+
+- **Homi Robot** (5 to 7 minutes). Four groups are the left arm, right arm, shield and legs of one robot. Right answers charge the group's part. A punch lands only when both arms press within 2.5 seconds (within 0.8 it hits harder). The shield stops fire, the legs jump over a stomp. Each time the monster loses a third, the groups swap parts.
+- **Smyčka / The Loop** (3 to 6 minutes). A day lasts 60 seconds, then time goes back. A question missed once must be right on two different days. Whoever is done helps with other people's missed questions. The class escapes when everything is right.
+- **Blackout** (about 5 minutes). Five nights: answer to make electricity, place 3 chips to share it between the hospital, the school, the stadium and the waterworks, then a storm hits. The hospital must stay lit; at least three places must be lit at the end.
+- **Učitel je Admin / Teacher Is the Admin**. Homi Fight in which the teacher fires the Admin's attacks from the big screen (buttons or keys 1 to 4). A teacher who waits too long gets help.
 
 ## Homi Fight
 

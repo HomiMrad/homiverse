@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
-import { MODES } from '../shared/modes.ts';
-import { CODE, right, startServer, wrong } from './helpers.ts';
+import { ENGINE_MODES, MODES } from '../shared/modes.ts';
+import { PARTS } from '../shared/crew.ts';
+import { CODE, right, startServer, until, wrong } from './helpers.ts';
 
 const OUT = 'test-output'; mkdirSync(OUT, { recursive: true });
 const srv = await startServer(1), axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
@@ -42,7 +43,7 @@ if (!only || only === 'pages') {
 
 const names = ['Liška Ema', 'Kuba', 'Štěpán 7', 'Zuzka'];
 for (const m of MODES) {
-  if ((only && only !== m.id) || m.id === 'sums' || m.id === 'fight') continue;
+  if ((only && only !== m.id) || ENGINE_MODES.includes(m.id)) continue;
   const h = await open(`/host?quiz=${m.id === 'dino' ? 35 : 30}&mode=${m.id}`, { viewport: { width: 1440, height: 810 } });
   // the host drives every step here, so the screenshots below catch each screen; the automatic timing is tested on its own further down
   await h.getByRole('switch', { name: 'Po výsledku pokračovat automaticky' }).click();
@@ -87,6 +88,49 @@ for (const m of MODES) {
   }
   await h.locator('.podium').waitFor(); for (const p of phones) await p.locator('.presults').waitFor(); await h.waitForTimeout(900); await look(h, `${m.id}-10-results`, true); await look(phones[0], `${m.id}-10-results-phone`, true); await look(phones[1], `${m.id}-10-results-phone-en`, true); assert.doesNotMatch(await phones[1].locator('body').innerText(), /Výsledky|Vítěz|bodů|místo|vajec|políč|stopy/);
   await h.getByRole('button', { name: 'Hostovat další hru' }).click(); await h.waitForURL('**/host'); await phones[0].getByText('Hostitel zavřel místnost').waitFor(); ok(`${m.id}: whole game with ${rounds} questions, pause, reload of host and player`); for (const p of [h, ...phones]) await p.context().close();
+}
+
+// 3.0: Homi Robot, Smyčka and Blackout, with real taps on four phones, plus the teacher's buttons
+for (const mode of ['robot', 'loop', 'blackout', 'teacher'] as const) {
+  if (only && only !== mode && only !== 'crew') continue;
+  const h = await open(`/host?quiz=${mode === 'loop' ? 160 : 30}&mode=${mode}`, { viewport: { width: 1440, height: 810 } });
+  await h.getByLabel(mode === 'teacher' ? 'Síla Admina' : 'Obtížnost hry').selectOption('easy'); await look(h, `${mode}-0-setup`, true);
+  await h.getByRole('button', { name: 'Vytvořit místnost' }).click(); await h.waitForURL('**/host/room'); const pin = (await h.locator('.pin').getAttribute('aria-label'))!.replace(/ /g, ''), room = srv.rooms.map.get(pin)!;
+  const phones: Page[] = [];
+  for (const [i, n] of ['Ada', 'Bořek', 'Cecílie', 'Dan'].entries()) { const p = await open(`/join/${pin}`, i === 3 ? { ...PHONE, viewport: { width: 360, height: 640 } } : PHONE, ['cs', 'en', 'uk', 'cs'][i]); await p.locator('#nick').fill(n); await p.locator('form button.primary, form .btn.primary').first().click(); await p.waitForURL('**/game'); phones.push(p); }
+  await h.locator('.crowd li').nth(3).waitFor(); await look(h, `${mode}-1-lobby`); await h.getByRole('button', { name: 'Spustit hru' }).click(); await phones[0].locator('.ptut').waitFor(); await look(phones[0], `${mode}-2-tutorial-phone`); await look(phones[2], `${mode}-2-tutorial-phone-uk`); await look(h, `${mode}-2-tutorial`);
+  await h.getByRole('button', { name: 'Začít hrát' }).click();
+  if (mode === 'teacher') {
+    await h.locator('.boss-pad').waitFor({ timeout: 12000 }); const f = room.fight! as any; f.stageT = 8000; await until(() => f.stage === 'run'); f.laserCd = 0; await h.locator('.bp-laser:not([disabled])').waitFor(); await h.keyboard.press('1'); await until(() => f.lasers.length > 0); await look(h, 'teacher-3-run');
+    f.stage = 'rest'; f.stageT = 1e6; await until(() => f.stage === 'fight'); f.boss.hp = f.boss.max = 1e5; if (f.stage !== 'fight') f.stage = 'fight'; f.boss.next = 0; f.boss.minions = 0; await h.waitForTimeout(300); await h.locator('.bp-stomp:not([disabled])').click(); await until(() => f.boss.act === 'slam'); await h.locator('.bp-minions:not([disabled])').click(); await until(() => f.minions.length > 0); await look(h, 'teacher-4-arena'); await look(phones[0], 'teacher-4-arena-phone');
+    await h.getByRole('button', { name: 'Ukončit' }).first().click(); await h.locator('dialog .btn.danger, dialog .btn.primary').first().click(); await h.locator('.fight-host-res').waitFor(); ok('teacher: his buttons and keys start the attacks'); for (const p of [h, ...phones]) await p.context().close(); continue;
+  }
+  await phones[0].locator('.crew-play').waitFor({ timeout: 12000 }); await h.locator('.crew-host svg').first().waitFor(); const g = room.crew as any, P = (i: number) => g.cp.get(room.players[i].id)!;
+  /** taps an answer on a phone the way a pupil would */
+  const tap = async (i: number, good: boolean) => { const x = P(i), q = x.problem?.q; if (!q) return; const p = phones[i], before = x.stats.right + x.stats.wrong, a = q.type === 'choice' ? (q.data.correct! + (good ? 0 : 1)) % 4 : q.type === 'truefalse' ? q.data.truth === good : q.data.answer! + (good ? 0 : 1);
+    if (q.type === 'choice') await p.locator('.cq .opt').nth(a as number).click(); else if (q.type === 'truefalse') await p.locator('.cq .opt').nth(a ? 0 : 1).click(); else { if ((a as number) < 0) await p.locator('.keypad .fn').first().click(); for (const c of String(Math.abs(a as number))) await p.locator('.keypad > div').first().getByText(c === '.' ? (i === 0 || i === 3 ? ',' : '.') : c, { exact: true }).click(); await p.locator('.keypad .primary').click(); }
+    await until(() => x.stats.right + x.stats.wrong > before); if (P(i).stats.right + P(i).stats.wrong !== before + 1) problems.push(`${mode}: one tap counted twice`); };
+  await look(h, `${mode}-3-start`); await look(phones[0], `${mode}-3-question-phone`); await look(phones[3], `${mode}-3-question-small-phone`); await look(phones[2], `${mode}-3-question-phone-uk`);
+  await tap(0, false); await phones[0].locator('.cq.nok').waitFor(); await look(phones[0], `${mode}-4-wrong-phone`); await phones[0].locator('.cq.nok .btn:not([disabled])').click(); await tap(1, true); await phones[1].locator('.cq.ok').waitFor(); await phones[1].locator('.cq.ok').waitFor({ state: 'detached' });
+  await h.getByRole('button', { name: 'Pozastavit' }).click(); await phones[0].getByText('Hra je pozastavená').waitFor(); const c0 = g.clock; await h.waitForTimeout(700); assert.equal(g.clock, c0, 'a pause stops the game'); await h.getByRole('button', { name: 'Pokračovat' }).click(); await phones[2].reload(); await phones[2].locator('.crew-play').waitFor(); await h.reload(); await h.locator('.crew-host').waitFor();
+  if (mode === 'robot') {
+    const who = (part: string) => room.players.findIndex((p) => g.parts.get(p.id) === part), btn = (i: number) => phones[i].locator('.c-act:not([disabled])'), act = (i: number) => ({ waitFor: () => btn(i).waitFor(), click: async () => { await btn(i).waitFor(); await btn(i).dispatchEvent('pointerdown'); } });
+    g.gap = 1e9; g.charge = { left: 100, right: 100, shield: 100, legs: 100 }; g.touch(); await act(who('left')).waitFor(); await look(h, 'robot-5-charged'); await look(phones[who('left')], 'robot-5-charged-phone'); await act(who('left')).click(); await act(who('right')).click(); await until(() => g.monster < 100); await h.waitForTimeout(150); await h.screenshot({ path: `${OUT}/robot-6-punch.png` });
+    g.gap = 0; await until(() => g.attack); g.attack = { kind: 'fire', left: 6000, guarded: false }; g.touch('fire'); await h.locator('.k-fire').waitFor(); await h.screenshot({ path: `${OUT}/robot-7-fire.png` }); await act(who('shield')).click(); await until(() => g.attack?.guarded); g.attack.left = 300; await until(() => g.stun > 0); await look(h, 'robot-8-stunned');
+    g.gap = 1e9; g.attack = { kind: 'stomp', left: 2600, guarded: false }; g.touch('stomp'); await h.waitForTimeout(700); await h.screenshot({ path: `${OUT}/robot-8-stomp.png` }); await until(() => g.robot < 100);
+    g.monster = 68; g.charge = { left: 100, right: 100, shield: 0, legs: 0 }; g.touch(); await act(who('left')).click(); await act(who('right')).click(); await until(() => g.stage === 'swap'); await look(h, 'robot-9-swap'); await look(phones[0], 'robot-9-swap-phone'); assert.deepEqual([...new Set(g.parts.values())].length, PARTS.length); await until(() => g.stage === 'fight', 9000);
+    g.monster = 3; g.charge = { left: 100, right: 100, shield: 0, legs: 0 }; g.touch(); await act(who('left')).click(); await act(who('right')).click();
+  } else if (mode === 'loop') {
+    g.left = 26000; await h.waitForTimeout(1300); await look(h, 'loop-5-day'); g.left = 300; await until(() => g.stage === 'rewind'); await h.waitForTimeout(2500); await look(h, 'loop-6-rewind'); await look(phones[0], 'loop-6-rewind-phone'); await until(() => g.stage === 'day', 12000); await phones[0].locator('.cq .q-text').waitFor();
+    for (const c of g.cards) if (c.by !== room.players[1].id) c.done = true; for (const x of g.cp.values()) if (x.p !== room.players[1]) x.problem = null; g.touch(); await tap(1, true); for (const c of g.cards) c.done = c.by !== room.players[1].id; await phones[1].locator('.cq .q-text').waitFor(); await phones[1].locator('.cq.ok').waitFor({ state: 'detached' }); if (!g.winner) await tap(1, true);
+  } else {
+    g.units = 9; g.left = 200; await until(() => g.stage === 'vote'); g.left = 1e6; for (const p of phones) await p.locator('.c-vote').waitFor(); await look(phones[0], 'blackout-5-vote-phone'); await look(phones[3], 'blackout-5-vote-small-phone', true);
+    for (const [i, p] of phones.entries()) for (let k = 0; k < 3; k++) await p.locator('.c-chips button:last-child').nth(i === 0 ? 0 : (i + k) % 4).click(); await until(() => g.votes.size === 4); await look(h, 'blackout-6-vote'); g.left = Math.min(g.left, 400); await until(() => g.stage === 'storm'); g.left = 9000; await h.waitForTimeout(250); await h.screenshot({ path: `${OUT}/blackout-7-storm.png` }); await look(phones[0], 'blackout-7-storm-phone'); g.left = 100; await until(() => g.stage === 'power'); assert.equal(g.night, 2);
+    g.lights = [3, 2, 1, 0]; g.touch(); await look(h, 'blackout-8-dark'); g.night = 5; g.stage = 'storm'; g.left = 100;
+  }
+  await until(() => g.winner === 'class', 9000); await phones[0].locator('.c-over').waitFor(); await h.waitForTimeout(500); await h.screenshot({ path: `${OUT}/${mode}-10-won.png` });
+  await h.locator('.crew-hres').waitFor({ timeout: 12000 }); for (const p of phones) await p.locator('.crew-res').waitFor(); await look(h, `${mode}-11-results`, true); await look(phones[0], `${mode}-11-results-phone`, true); assert.ok(await phones[0].locator('.coins-earned').isVisible()); assert.doesNotMatch(await phones[1].locator('main').innerText(), /[ěščřžů]/);
+  ok(`${mode}: whole game on four phones, a mistake, pause, reload and the results`); for (const p of [h, ...phones]) await p.context().close();
 }
 
 // Among Sums in real Chrome: the new setup, roles, the ship, a task, sabotage, a knockout, a meeting and the end.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CHARS, COLOR_COUNT, isFree, PARTS, PRICES, randomAvatar, type Part } from '../../../shared/avatar.ts';
+import { isCrew, isFight } from '../../../shared/modes.ts';
 import type { Avatar as A, PlayerSnapshot } from '../../../shared/types.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { Key } from '../i18n/cs.ts';
@@ -23,7 +24,8 @@ export function Coins({ s }: { s: PlayerSnapshot }) {
     const id = `${s.pin}:${s.me.id}`;
     if (wallet.games.includes(id)) return;
     const won = (s.mode === 'sums' && (s.me.data as { winner?: string; role?: string } | null)?.winner === (s.me.data as { role?: string } | null)?.role)
-      || (s.mode === 'fight' && (s.me.data as { winner?: string } | null)?.winner === 'class');
+      || (isCrew(s.mode) && (s.me.data as { state?: { winner?: string } } | null)?.state?.winner === 'class')
+      || (isFight(s.mode) && (s.me.data as { winner?: string } | null)?.winner === 'class');
     const n = Math.min(100, 10 + Math.min(60, s.me.correct * 3) + (s.players.length > 2 && s.me.rank <= 3 ? 20 : 0) + (won ? 20 : 0));
     save({ ...wallet, coins: wallet.coins + n, games: [...wallet.games.slice(-40), id] });
     setGot(n); play('achieve');

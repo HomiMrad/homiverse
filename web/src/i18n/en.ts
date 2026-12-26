@@ -1,5 +1,6 @@
 import { sumsEn } from './sums.ts';
 import { fightEn } from './fight.ts';
+import { crewEn } from './crew.ts';
 import type { Key } from './cs.ts';
 /** TypeScript refuses to build if a key is missing here. */
 export const en: Record<Key, string> = {
@@ -15,7 +16,7 @@ export const en: Record<Key, string> = {
   'home.pin': 'Game PIN', 'home.joinBtn': 'Join a game', 'home.hostBtn': 'Host a game', 'home.exploreBtn': 'Explore quizzes', 'home.noAccount': 'No sign-up. Anyone with a computer can host.',
   'home.demoQ': 'Try it now: where does the fox land?', 'home.demoRight': 'Right on the spot!', 'home.demoWrong': 'Not there. Try once more.', 'home.demoNext': 'Next one',
   'home.howTitle': 'How it works', 'home.how1': 'Open HOMIverse on a computer and choose a quiz and a game mode.', 'home.how2': 'Players scan the QR code or type the PIN and create a character.', 'home.how3': 'Answer, plan and follow the live ranking on the big screen.',
-  'home.modesTitle': 'Nine games, one class',
+  'home.modesTitle': 'Thirteen games, one class',
   'lib.grades': 'Grades {a}–{b}', 'home.subjectsTitle': 'Subjects',
   'play.title': 'How do you want to play?', 'play.joinTitle': 'I have a PIN', 'play.joinText': 'Join a game that somebody is hosting.', 'play.hostTitle': 'I want to host', 'play.hostText': 'Start a game on a computer or big screen and invite others.',
   'foot.privacy': 'Privacy', 'foot.terms': 'Terms of use', 'foot.admin': 'Administration',
@@ -104,4 +105,5 @@ export const en: Record<Key, string> = {
   'log.lv.calm': 'The lava rests this time.',
   ...sumsEn,
   ...fightEn,
+  ...crewEn,
 };

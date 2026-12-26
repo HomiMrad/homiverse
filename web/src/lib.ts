@@ -47,6 +47,9 @@ export function play(name: keyof typeof SOUNDS) {
 }
 document.addEventListener('click', (e) => { if ((e.target as Element).closest?.('button:not(:disabled), a.btn')) play('click'); });
 
+/** Four answers side by side break long words on a phone, so those go one under another. */
+export const longWords = (texts: string[]) => texts.some((x) => x.split(/[\s-]+/).some((w) => w.length > 7) || x.length > 26);
+
 // ───────────── HTTP ─────────────
 export class ApiError extends Error { constructor(public code: string, public where = '') { super(code); } }
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {

@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
-import { DEFAULT_SETTINGS, defaultTeams, MODES } from '../shared/modes.ts';
+import { DEFAULT_SETTINGS, defaultTeams, ENGINE_MODES, isCrew, isFight, MODES } from '../shared/modes.ts';
 import { SUMS_CHOICES, SUMS_DEFAULTS } from '../shared/sums.ts';
 import { FIGHT_CHOICES, FIGHT_DEFAULTS } from '../shared/fight.ts';
 import type { Ack, Difficulty, ModeId, PracticeDifficulty, Question, RoomSettings } from '../shared/types.ts';
@@ -20,9 +20,9 @@ function settings(x: any, questions: number, mode: ModeId): RoomSettings {
   return {
     rounds: Number.isInteger(x?.rounds) ? Math.min(questions, Math.max(1, x.rounds)) : Math.min(questions, D.rounds),
     shuffle: b(x?.shuffle, D.shuffle), speedBonus: b(x?.speedBonus, D.speedBonus), timeFactor: pick(x?.timeFactor, [1, 1.5, 2], D.timeFactor),
-    teams: mode === 'sums' || mode === 'fight' ? false : b(x?.teams, defaultTeams(mode)), autoAdvance: b(x?.autoAdvance, D.autoAdvance), chat: b(x?.chat, D.chat), lateJoin: b(x?.lateJoin, D.lateJoin), locked: false,
+    teams: ENGINE_MODES.includes(mode) ? false : b(x?.teams, defaultTeams(mode)), autoAdvance: b(x?.autoAdvance, D.autoAdvance), chat: b(x?.chat, D.chat), lateJoin: b(x?.lateJoin, D.lateJoin), locked: false,
     ...(mode === 'sums' ? { sums: sumsSettings(x?.sums) } : {}),
-    ...(mode === 'fight' ? { fight: { boss: FIGHT_CHOICES.boss.includes(x?.fight?.boss) ? x.fight.boss : FIGHT_DEFAULTS.boss } } : {}),
+    ...(isFight(mode) || isCrew(mode) ? { fight: { boss: FIGHT_CHOICES.boss.includes(x?.fight?.boss) ? x.fight.boss : FIGHT_DEFAULTS.boss } } : {}),
   };
 }
 function sumsSettings(x: any) {
@@ -76,10 +76,10 @@ export class Rooms {
       const topic = practiceTopic(x.practice.topic), difficulty = x.practice.difficulty as PracticeDifficulty;
       if (!topic || !DIFFICULTIES.includes(difficulty)) return { ok: false, error: 'no_quiz' };
       const focus = Number.isInteger(x.practice.focus) ? x.practice.focus : null;
-      const stream = new Stream(topic, { focus, difficulty, noTrueFalse: modeId === 'sums' || modeId === 'fight' });
+      const stream = new Stream(topic, { focus, difficulty, noTrueFalse: ENGINE_MODES.includes(modeId) });
       s = settings(x.settings, 40, modeId);
       quiz = { id: 0, title: focus !== null && topic.defs[focus] ? topic.defs[focus].name : topic.name, grade: topic.grade, difficulty };
-      questions = modeId === 'sums' || modeId === 'fight' ? [] : stream.batch(s.rounds);
+      questions = ENGINE_MODES.includes(modeId) ? [] : stream.batch(s.rounds);
       source = { next: (l) => stream.next(l), level: (step) => (difficulty === 'rising' ? (['easy', 'medium', 'hard'] as Difficulty[])[Math.min(2, step)] : difficulty) };
     } else {
       if (!Number.isInteger(x?.quizId)) return { ok: false, error: 'bad_request' };
@@ -88,7 +88,7 @@ export class Rooms {
       const all = (await getQuestions(this.db, z.id)).filter((q) => ['choice', 'truefalse', 'number'].includes(q.type));
       s = settings(x.settings, all.length, modeId);
       quiz = { id: z.id, title: z.title, grade: z.grade };
-      questions = modeId === 'sums' || modeId === 'fight' ? [] : chooseQuestions(all, s);
+      questions = ENGINE_MODES.includes(modeId) ? [] : chooseQuestions(all, s);
       // a quiz has an end: Among Sums and Homi Fight cycle through it in a new order each time
       let bag: Question[] = [];
       source = { next: () => { if (!bag.length) bag = [...all].sort(() => randomInt(3) - 1); return bag.pop()!; }, level: () => 'medium' };
@@ -184,6 +184,8 @@ export class Rooms {
     host('host:chat', (r, x) => r.setChat(x?.on === true));
     host('host:lock', (r, x) => r.setLocked(x?.on === true));
     host('host:bots', (r, x) => r.setBots(x?.n));
+    // the teacher plays the Admin
+    host('host:boss', (r, x) => (r.mode === 'teacher' && r.fight && r.phase === 'mission' ? r.fight.command(x?.act) : { ok: false, error: 'not_now' }));
     host('host:close', (r) => { this.close(r, 'closed'); return { ok: true }; });
 
     const player = (e: string, fn: (r: Room, p: NonNullable<ReturnType<Room['bySocket']>>, x: any) => Ack) => on(e, (x) => { const v = this.player(s); return v ? fn(v.r, v.p, x) : { ok: false, error: 'not_joined' }; });
@@ -208,6 +210,9 @@ export class Rooms {
     // Homi Fight: phones move themselves and answer the shield and comeback questions
     s.on('f:move', (x: any) => { const v = this.player(s); if (v?.r.fight && v.r.phase === 'mission') v.r.fight.move(v.p, x?.x, x?.y, x?.vx, x?.vy); });
     player('f:answer', (r, p, x) => (r.fight && r.phase === 'mission' ? r.fight.answer(p, x?.key, x?.answer) : { ok: false, error: 'not_now' }));
+    // the crew games: a question at everybody's own pace, and the one button or vote of the game
+    player('c:answer', (r, p, x) => (r.crew && r.phase === 'mission' ? r.crew.answer(p, x?.key, x?.answer) : { ok: false, error: 'not_now' }));
+    player('c:act', (r, p, x) => (r.crew && r.phase === 'mission' ? r.crew.act(p, x) : { ok: false, error: 'not_now' }));
     player('player:leave', (r, p) => { r.quit(p); s.data.room = null; s.data.role = null; return { ok: true }; });
     s.on('disconnect', () => { const r = this.room(s); if (r) r.leaveSocket(s.id); });
   }

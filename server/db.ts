@@ -68,6 +68,9 @@ const MIGRATIONS: string[][] = [[
 ], [
   // 2.6: Zombie Outbreak (removed in 2.8; the row stays, server/app.ts hides it)
   `INSERT INTO modes (id) VALUES ('zombie') ON CONFLICT (id) DO NOTHING`,
+], [
+  // 3.0: the whole class is one crew, and the teacher plays the Admin
+  `INSERT INTO modes (id) VALUES ('robot'),('loop'),('blackout'),('teacher') ON CONFLICT (id) DO NOTHING`,
 ]];
 
 export async function migrate(db: Db) {

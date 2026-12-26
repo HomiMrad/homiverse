@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { DEFAULT_SETTINGS, defaultTeams, MODES } from '../../../shared/modes.ts';
 import { MIN_PLAYERS, SUMS_CHOICES, SUMS_DEFAULTS } from '../../../shared/sums.ts';
 import { FIGHT_CHOICES, FIGHT_DEFAULTS, type FightSettings } from '../../../shared/fight.ts';
-import { ENGINE_MODES } from '../../../shared/modes.ts';
+import { ENGINE_MODES, isCrew, isFight } from '../../../shared/modes.ts';
 import { SUBJECTS } from '../../../shared/subjects.ts';
 import type { ModeId, PracticeDifficulty, PracticeTopic, RoomSettings, SumsSettings } from '../../../shared/types.ts';
 import { ErrorNote, Load, Page, Select, Toggle } from '../components/ui.tsx';
@@ -57,7 +57,7 @@ export function HostSetup() {
     {picked && <><section className="step"><h2>{t('host.step2')}</h2><div className="modes" role="radiogroup" aria-label={t('host.step2')}>{open.map((m) => <label key={m.id} className={`mode-card w-${m.id} ${ENGINE_MODES.includes(m.id) ? 'flagship' : ''}`}><input type="radio" name="mode" checked={mode === m.id} onChange={() => { param({ mode: m.id }); setS(({ teams: _, ...x }) => x); }} /><ModeArt mode={m.id} /><span className="mode-info"><b>{t(`mode.${m.id}`)}</b><span className="sub">{t(`modeSub.${m.id}`)}</span><span>{t(`modeText.${m.id}`)}</span><span className="pill">{ENGINE_MODES.includes(m.id) ? t('host.minPlayers', { n: MIN_PLAYERS }) : t(m.team ? 'host.team' : 'host.solo')}</span></span></label>)}</div></section>
       <section className="step"><h2>{t('host.step3')}</h2>
         {!own && <div className="chips big" role="radiogroup" aria-label={t('host.difficulty')}>{LEVELS.map((x) => <button key={x} type="button" role="radio" aria-checked={level === x} className={`lvl ${x}`} onClick={() => param({ level: x })}>{t(`level.${x}`)}</button>)}</div>}
-        {mode === 'fight' ? <div className="settings"><Select label={t('set.boss')} value={fight.boss} set={(boss) => setFight({ boss })} options={FIGHT_CHOICES.boss.map((x) => ({ v: x, label: t(`set.boss.${x}`) }))} />
+        {isFight(mode) || isCrew(mode) ? <div className="settings"><Select label={t(isCrew(mode) ? 'set.power' : 'set.boss')} value={fight.boss} set={(boss) => setFight({ boss })} options={FIGHT_CHOICES.boss.map((x) => ({ v: x, label: t(isCrew(mode) ? `set.power.${x}` : `set.boss.${x}`) }))} />
           <div className="toggles"><Toggle label={t('set.late')} on={cfg.lateJoin} set={(lateJoin) => set({ lateJoin })} /></div></div>
           : mode === 'sums' ? <div className="settings"><Select label={t('set.length')} value={sc.minutes} set={(minutes) => setSum({ minutes })} options={SUMS_CHOICES.minutes.map((n) => ({ v: n, label: minutes(n) }))} />
           <Select label={t('set.physicists')} value={sc.physicists} set={(physicists) => setSum({ physicists })} options={SUMS_CHOICES.physicists.map((n) => ({ v: n, label: n ? String(n) : t('set.autoCount') }))} />
