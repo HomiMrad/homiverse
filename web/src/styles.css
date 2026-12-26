@@ -401,18 +401,24 @@ dialog { border: 0; border-radius: 26px; padding: 0; width: min(94vw, 520px); ma
 .need-lang h2 { font-size: 1.15rem; }
 .need-lang .lang-select { min-height: 48px; max-width: 100%; padding: 0 12px; border: 2px solid var(--line); border-radius: 12px; }
 .need-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-/* Home page: one card per subject, so maths is a section rather than the whole page. */
+/* Waiting room: the host fills the room with bots. It sits on the dark bar. */
+.bot-fill { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-right: auto; }
+.bot-fill input { width: 74px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: #fff; color: var(--ink); font-weight: 700; }
+.bot-fill small { flex-basis: 100%; color: #fff; }
+/* Home page: one tile per subject, each with its own colour and sign. */
 .subjects { display: grid; gap: 18px; }
-.subject-cards { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.subject-cards article { display: grid; gap: 10px; align-content: start; padding: 20px; border-radius: 18px; background: rgb(255 255 255 / 0.10); }
-.subject-cards article h3 { font-family: var(--display); font-size: 1.25rem; }
-.subject-cards .btn { justify-self: start; }
-.word-art { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; font: 900 1.05rem/1.1 var(--display); border-bottom: 10px solid var(--ink); padding-bottom: 14px; }
-.word-art span { color: var(--ink); }
-.word-art span:nth-child(2) { color: var(--cobalt-deep); }
-
-.formula-art { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; font: 900 1.05rem/1.1 var(--display); border-bottom: 10px solid var(--ink); padding-bottom: 14px; color: var(--ink); }
-.formula-art span:nth-child(2) { color: var(--cobalt-deep); }
+.subject-tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 172px), 1fr)); }
+.subject-tiles a { display: grid; align-content: end; gap: 2px; height: 100%; min-height: 148px; padding: 14px; border-radius: 18px; background: var(--s); color: #fff; text-decoration: none; box-shadow: inset 0 -6px 0 rgb(0 0 0 / 0.22); transition: transform .15s; }
+.subject-tiles a:hover { transform: translateY(-3px); }
+.subject-tiles .sign { align-self: start; margin-bottom: 14px; font: 900 1.4rem/1.1 var(--display); white-space: nowrap; opacity: .95; }
+.subject-tiles b { font: 800 .96rem/1.2 var(--display); overflow-wrap: anywhere; }
+.subject-tiles small { color: #fff; font-size: .9rem; font-weight: 650; }
+@media (max-width: 520px) { .subject-tiles { grid-template-columns: 1fr 1fr; } .subject-tiles a { min-height: 124px; padding: 12px; } .subject-tiles .sign { font-size: 1.3rem; } .subject-tiles b { font-size: .92rem; } }
+@media (prefers-reduced-motion: reduce) { .subject-tiles a { transition: none; } .subject-tiles a:hover { transform: none; } }
+/* Setting up a game: pick the subject first. */
+.subject-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.subject-chips button { min-height: 44px; padding: 4px 14px; border: 2px solid var(--s, var(--ink)); border-radius: 99px; background: #fff; color: var(--ink); font-weight: 700; }
+.subject-chips button[aria-pressed='true'] { background: var(--s, var(--ink)); color: #fff; }
 
 /* ───────────── Floor is Lava ───────────── */
 .m-lava { --bg: #2b1218; --on: #fff; } .w-lava { --c: #8a1f12; }

@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ENGINE_MODES, MODES } from '../../../shared/modes.ts';
+import { SUBJECTS } from '../../../shared/subjects.ts';
 import type { Avatar as A } from '../../../shared/types.ts';
 import { Avatar } from '../components/Avatar.tsx';
 import { Page } from '../components/ui.tsx';
@@ -32,7 +33,7 @@ export function PinForm({ big }: { big?: boolean }) {
   return <form className={`pin-form ${big ? 'big' : ''}`} onSubmit={submit}><label><span>{t('home.pin')}</span><input inputMode="numeric" autoComplete="off" pattern="[0-9]*" placeholder="000000" value={pin} onChange={(e) => set(e.target.value.replace(/\D/g, '').slice(0, 6))} /></label><button className="btn primary">{t('home.joinBtn')}</button></form>;
 }
 export function Home() {
-  const { t } = useI18n();
+  const { t, l } = useI18n();
   return <Page className="home">
     <section className="hero"><h1>{t('app.tagline')}</h1><div className="hero-side"><p>{t('home.lead')}</p><PinForm /><div className="row"><Link className="btn dark" to="/host">{t('home.hostBtn')}</Link><Link className="btn ghost" to="/quizzes">{t('home.exploreBtn')}</Link></div><small>{t('home.noAccount')}</small></div></section>
     <NumberPlanet />
@@ -40,12 +41,7 @@ export function Home() {
     <section className="band how"><h2>{t('home.howTitle')}</h2><ol>{(['home.how1', 'home.how2', 'home.how3'] as const).map((k) => <li key={k}>{t(k)}</li>)}</ol></section>
     <section className="band subjects">
       <h2>{t('home.subjectsTitle')}</h2>
-      <div className="subject-cards">
-        <article><h3>{t('home.mathTitle')}</h3><p>{t('home.mathText')}</p><Link className="btn dark" to="/quizzes?subject=math&grade=6">{t('home.mathBtn')}</Link><p className="maths-art" aria-hidden><span>−7</span><span>−3</span><span>0</span><span>+4</span></p></article>
-        <article><h3>{t('home.engTitle')}</h3><p>{t('home.engText')}</p><Link className="btn dark" to="/quizzes?subject=english&grade=6">{t('home.engBtn')}</Link><p className="word-art" aria-hidden><span>blue</span><span>modrá</span><span>синій</span><span>xanh</span></p></article>
-        <article><h3>{t('home.phyTitle')}</h3><p>{t('home.phyText')}</p><Link className="btn dark" to="/quizzes?subject=physics&grade=6">{t('home.phyBtn')}</Link><p className="formula-art" aria-hidden><span>v = s/t</span><span>F = m·a</span><span>E = mc²</span></p></article>
-        <article><h3>{t('home.gerTitle')}</h3><p>{t('home.gerText')}</p><Link className="btn dark" to="/quizzes?subject=german&grade=6">{t('home.gerBtn')}</Link><p className="formula-art" aria-hidden><span>der</span><span>die</span><span>das</span></p></article>
-      </div>
+      <ul className="subject-tiles">{SUBJECTS.map((x) => <li key={x.slug}><Link to={`/quizzes?subject=${x.slug}`} style={{ '--s': x.colour } as CSSProperties}><span className="sign" aria-hidden>{x.sign}</span><b>{l(x.name)}</b><small>{x.grades[0] === x.grades[1] ? t('lib.gradeN', { n: x.grades[0] }) : t('lib.grades', { a: x.grades[0], b: x.grades[1] })}</small></Link></li>)}</ul>
     </section>
   </Page>;
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import test from 'node:test';
 import { buildEnglish } from '../server/seed/english.ts';
+import { SUBJECTS } from '../shared/subjects.ts';
 import { LANGS, LANG_IDS } from '../shared/langs.ts';
 import type { Lang, L } from '../shared/types.ts';
 import { cs } from '../web/src/i18n/cs.ts';
@@ -102,13 +103,16 @@ test('a new subject reaches a server that has been running for weeks, and seedin
 
     await seed(db);
     const slugs = (await db.query<{ slug: string }>(`SELECT slug FROM subjects ORDER BY id`)).rows.map((r) => r.slug);
-    assert.deepEqual(slugs, ['math', 'english', 'physics', 'german'], 'new subjects are added without re-adding maths');
+    assert.deepEqual(slugs.slice(0, 4), ['math', 'english', 'physics', 'german'], 'new subjects are added without re-adding maths');
+    assert.deepEqual([...slugs].sort(), SUBJECTS.map((x) => x.slug).sort(), 'every subject on the website is in the database');
+    const english = (await db.query<{ grade: number }>(`SELECT DISTINCT t.grade FROM topics t JOIN subjects s ON s.id = t.subject_id WHERE s.slug = 'english' ORDER BY t.grade`)).rows.map((r) => r.grade);
+    assert.deepEqual(english, [1, 2, 3, 4, 5, 6, 7, 8, 9], 'a pack adds grades to a subject that was already there');
     const quizzes = Number((await db.query<{ n: string }>(`SELECT count(*) n FROM quizzes`)).rows[0].n);
     assert.ok(quizzes > 0, 'the English quizzes landed');
 
     await seed(db);
     const again = (await db.query<{ slug: string }>(`SELECT slug FROM subjects`)).rows.map((r) => r.slug);
-    assert.deepEqual(again.sort(), ['english', 'german', 'math', 'physics'], 'seeding twice adds nothing');
+    assert.deepEqual(again.sort(), [...slugs].sort(), 'seeding twice adds nothing');
     assert.equal(Number((await db.query<{ n: string }>(`SELECT count(*) n FROM quizzes`)).rows[0].n), quizzes, 'no duplicated quizzes');
   } finally {
     await db.close();

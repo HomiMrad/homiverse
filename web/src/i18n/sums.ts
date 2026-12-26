@@ -2,7 +2,7 @@
 export const sumsCs = {
   // setup
   'host.step1': 'Téma', 'host.step3': 'Obtížnost a nastavení', 'host.changeQuiz': 'Změnit téma', 'host.focus': 'Zaměření', 'host.focusAll': 'Všechno dohromady',
-  'host.ownQuizzes': 'Vlastní kvízy', 'host.endless': 'Nekonečné příklady', 'host.difficulty': 'Obtížnost', 'host.minPlayers': 'Od {n} hráčů',
+  'host.ownQuizzes': 'Všechny kvízy', 'host.endless': 'Nekonečné příklady', 'host.difficulty': 'Obtížnost', 'host.minPlayers': 'Od {n} hráčů',
   'level.easy': 'Lehká', 'level.medium': 'Střední', 'level.hard': 'Těžká', 'level.rising': 'Postupně těžší',
   'set.length': 'Délka mise', 'set.minutes': '{n} minut', 'set.physicists': 'Počet fyziků', 'set.autoCount': 'Automaticky', 'set.tasks': 'Úkolů na hráče',
   'set.killCd': 'Pravítko se nabíjí', 'set.meeting': 'Délka porady', 'set.confirm': 'Prozradit roli vyhozeného', 'set.confirmHint': 'Po hlasování všichni uvidí, jestli to byl fyzik.',
@@ -57,7 +57,7 @@ export const sumsCs = {
 };
 export const sumsEn: Record<keyof typeof sumsCs, string> = {
   'host.step1': 'Topic', 'host.step3': 'Difficulty and settings', 'host.changeQuiz': 'Change topic', 'host.focus': 'Focus', 'host.focusAll': 'Everything together',
-  'host.ownQuizzes': 'Own quizzes', 'host.endless': 'Endless problems', 'host.difficulty': 'Difficulty', 'host.minPlayers': 'From {n} players',
+  'host.ownQuizzes': 'All quizzes', 'host.endless': 'Endless problems', 'host.difficulty': 'Difficulty', 'host.minPlayers': 'From {n} players',
   'level.easy': 'Easy', 'level.medium': 'Medium', 'level.hard': 'Hard', 'level.rising': 'Getting harder',
   'set.length': 'Mission length', 'set.minutes': '{n} minutes', 'set.physicists': 'Physicists', 'set.autoCount': 'Automatic', 'set.tasks': 'Tasks per player',
   'set.killCd': 'Ruler recharge', 'set.meeting': 'Meeting length', 'set.confirm': 'Reveal the role of whoever is voted out', 'set.confirmHint': 'After the vote everybody sees whether it was a physicist.',

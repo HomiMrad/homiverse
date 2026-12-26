@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { buildEnglish } from './seed/english.ts';
 import { buildPhysics } from './seed/physics.ts';
+import { packs } from './seed/books/index.ts';
 import { buildGerman } from './seed/german.ts';
 import { buildLibrary } from './seed/library.ts';
 import type { SeedTopic } from './seed/kit.ts';
@@ -77,13 +78,20 @@ export async function migrate(db: Db) {
   }
 }
 
-/** Fills an empty database with the libraries. Existing content is never touched. */
+/** Fills the database with the libraries. Existing content is never touched. */
 export async function seed(db: Db) {
   await db.tx(async (q) => {
-    await subject(q, 'math', { cs: 'Matematika', en: 'Mathematics' }, buildLibrary());
-    await subject(q, 'english', { cs: 'Angličtina', en: 'English' }, buildEnglish());
-    await subject(q, 'physics', { cs: 'Fyzika', en: 'Physics' }, buildPhysics());
-    await subject(q, 'german', { cs: 'Němčina', en: 'German' }, buildGerman());
+    await subject(q, 'math', { cs: 'Matematika', en: 'Mathematics' }, buildLibrary);
+    await subject(q, 'english', { cs: 'Angličtina', en: 'English' }, buildEnglish);
+    await subject(q, 'physics', { cs: 'Fyzika', en: 'Physics' }, buildPhysics);
+    await subject(q, 'german', { cs: 'Němčina', en: 'German' }, buildGerman);
+  });
+  for (const p of packs()) await db.tx(async (q) => {
+    // the key is taken first, so a pack can never be written twice
+    if (!(await q.query(`INSERT INTO settings (key, value) VALUES ($1, 'done') ON CONFLICT (key) DO NOTHING RETURNING key`, [`pack:${p.id}`])).rows.length) return;
+    const { slug, name, topics } = p.build();
+    await q.query(`INSERT INTO subjects (slug, name) VALUES ($1, $2) ON CONFLICT (slug) DO NOTHING`, [slug, JSON.stringify(name)]);
+    await write(q, (await q.query<{ id: number }>(`SELECT id FROM subjects WHERE slug = $1`, [slug])).rows[0].id, topics);
   });
 }
 
@@ -93,20 +101,21 @@ export async function seed(db: Db) {
  * server that has been running for weeks: the database is not empty, but it has no English in it.
  * Anything a teacher wrote through the admin panel is left alone.
  */
-async function subject(q: Queryable, slug: string, name: { cs: string; en: string }, lib: SeedTopic[]) {
+async function subject(q: Queryable, slug: string, name: { cs: string; en: string }, build: () => SeedTopic[]) {
   if ((await q.query(`SELECT 1 FROM subjects WHERE slug = $1`, [slug])).rows.length) return;
-  {
-    const s = await q.query<{ id: number }>(`INSERT INTO subjects (slug, name) VALUES ($1, $2) RETURNING id`, [slug, JSON.stringify(name)]);
-    for (const [i, t] of lib.entries()) {
-      const topic = (await q.query<{ id: number }>(`INSERT INTO topics (subject_id, grade, name, sort) VALUES ($1,$2,$3,$4) RETURNING id`, [s.rows[0].id, t.grade, JSON.stringify(t.name), i])).rows[0].id;
-      for (const z of t.quizzes) {
-        const quiz = (await q.query<{ id: number }>(`INSERT INTO quizzes (topic_id, title, description, difficulty, published, featured) VALUES ($1,$2,$3,$4,TRUE,$5) RETURNING id`,
-          [topic, JSON.stringify(z.title), JSON.stringify(z.description), z.difficulty, !!z.featured])).rows[0].id;
-        await q.query(
-          `INSERT INTO questions (quiz_id, position, type, text, data, explanation, difficulty, topic_id, time_limit)
-           SELECT $1, (x->>'p')::int, x->>'type', x->'text', x->'data', x->'explanation', x->>'difficulty', $2, (x->>'timeLimit')::int FROM jsonb_array_elements($3::jsonb) x`,
-          [quiz, topic, JSON.stringify(z.questions.map((x, p) => ({ ...x, p })))]);
-      }
+  const s = await q.query<{ id: number }>(`INSERT INTO subjects (slug, name) VALUES ($1, $2) RETURNING id`, [slug, JSON.stringify(name)]);
+  await write(q, s.rows[0].id, build());
+}
+async function write(q: Queryable, subjectId: number, lib: SeedTopic[]) {
+  for (const [i, t] of lib.entries()) {
+    const topic = (await q.query<{ id: number }>(`INSERT INTO topics (subject_id, grade, name, sort) VALUES ($1,$2,$3,$4) RETURNING id`, [subjectId, t.grade, JSON.stringify(t.name), i])).rows[0].id;
+    for (const z of t.quizzes) {
+      const quiz = (await q.query<{ id: number }>(`INSERT INTO quizzes (topic_id, title, description, difficulty, published, featured) VALUES ($1,$2,$3,$4,TRUE,$5) RETURNING id`,
+        [topic, JSON.stringify(z.title), JSON.stringify(z.description), z.difficulty, !!z.featured])).rows[0].id;
+      await q.query(
+        `INSERT INTO questions (quiz_id, position, type, text, data, explanation, difficulty, topic_id, time_limit)
+         SELECT $1, (x->>'p')::int, x->>'type', x->'text', x->'data', x->'explanation', x->>'difficulty', $2, (x->>'timeLimit')::int FROM jsonb_array_elements($3::jsonb) x`,
+        [quiz, topic, JSON.stringify(z.questions.map((x, p) => ({ ...x, p })))]);
     }
   }
 }

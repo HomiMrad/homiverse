@@ -18,7 +18,7 @@ The black window shows the **administrator code** on the very first start. Write
 
 **Not enough players?** In the waiting room, *Fill with bots* adds as many bots as you want (up to 65 in the room; 0 takes them out, *Fill to the minimum* adds just enough). Bots play by themselves in every game: in the quiz games they answer after some thinking, right most of the time (less on hard questions); in Among Sums they walk to their tasks, solve them and vote (a bot is never a physicist); in Homi Fight they run, jump at the danger and answer revive and shield problems.
 
-1. **Topic.** Pick a grade and a topic, for example *Negative numbers*. Problems are generated fresh for every game, so a class never runs out and never sees the same problem twice in one game. Negative numbers can be narrowed to one part (adding, the number line, word problems…). Own quizzes from the administration are under **Own quizzes**.
+1. **Topic.** Pick a subject. For maths, pick a grade and a topic, for example *Negative numbers*; for the other subjects, pick a quiz. Problems are generated fresh for every game, so a class never runs out and never sees the same problem twice in one game. Negative numbers can be narrowed to one part (adding, the number line, word problems…). Quizzes written in the administration appear under their subject and under **All quizzes**.
 2. **Game.** Among Sums, Homi Fight or one of the six quiz games.
 3. **Difficulty.** Easy, medium, hard, or getting harder.
 
@@ -87,17 +87,29 @@ Adding a language: add it to `shared/langs.ts`, drop a `web/src/i18n/dict/<id>.t
 player screens are done. `tests/lang.test.ts` checks that every dictionary covers the same keys and keeps
 every `{placeholder}`, because a lost `{n}` would print `{n}` at a child.
 
-## Subjects: maths, English, physics and German
+## Subjects
 
-The library holds four subjects, each with its own card on the home page and its own filter in the
-quiz list. **Physics** covers grades 6 to 12 (grades 10 to 12 are the Czech 1st to 3rd year of secondary
-school), two quizzes of eight questions per grade in `server/seed/physics.ts`: units and density, motion and
-forces, work, heat and circuits, electricity, magnetism and optics, kinematics and Newton's laws, energy,
-gases and waves, electromagnetism and modern physics. Every calculated answer is recomputed by
-`tests/physics.test.ts`. **German** (grade 6, `server/seed/german.ts`) has one quiz per lesson of the
-Beste Freunde A1.1 coursebook (Hueber), lessons 1 to 9, on the grammar and words each lesson teaches; the
-questions are written for HOMIverse, not copied from the book. English starts at grade 6 with six quizzes: colours, two conversation quizzes, past simple
-(regular and irregular) and the past participle.
+The library holds 24 subjects: maths, Czech, English, German, first science (prvouka), science, Czech lands (vlastivěda),
+biology, geography, history, physics, chemistry, computer science, civics, money skills, music, art, health and first aid,
+traffic safety, Spanish, French, Russian, entrance exams and general knowledge. `shared/subjects.ts` lists them with their
+names, colours and grades; the home page and the host page follow that list.
+
+- **Maths** also has endless problems made fresh for every game.
+- **Physics** (grades 6 to 12) is in `server/seed/physics.ts`, German grade 6 (Beste Freunde A1.1, written for HOMIverse, not
+  copied from the book) in `server/seed/german.ts` and English grade 6 in `server/seed/english.ts`.
+- **Everything added in 2.9** is plain text in `server/seed/books/`, explained at the top of `server/seed/book.ts`:
+
+```
+# 8 | Atomy a prvky | Atoms and elements | Popis | Description
+2 Jaký náboj má elektron? | What charge does an electron have?
+= záporný | negative ~ kladný | positive ~ žádný | none ~ střídavý | alternating
+! Proton je kladný. | A proton is positive.
+```
+
+The right answer comes first and is mixed on the screen. The books are written to the database in packs, once each
+(`server/seed/books/index.ts`). To change a question that is already online, use the administration; to add quizzes, make a
+new pack with a new id. `tests/books.test.ts` checks every question and recomputes the calculated answers. A teacher should
+still look through a quiz before using it in a lesson.
 
 **Translation questions** are the one kind that differs per player. The question shows an English word and
 the four options are that word in each language, so a Czech player picks from Czech words and a Ukrainian

@@ -1,8 +1,10 @@
-# HOMIverse 2.8 test report
+# HOMIverse 2.9 test report
 
 14 December 2026, 2.2: 27 languages, a settings page, translation questions and the English subject. 13 December 2026, 2.1: Homi Fight made simple (one button) and the Admin's recorded voice and battle music added. 12 December 2026, 2.0: Homi Fight added. Earlier the same day: ship sizes and quicker voting. 11 December 2026: after Among Sums, endless topics and the new avatar wardrobe were added (1.1: 10 December, the six games). Everything under "Performed" was really run on the delivered code. Everything not run is listed under "Not tested".
 
 ## Performed
+
+- 2.9: twenty new subjects or new grades, 145 quizzes and 1,160 questions. 7 new tests: every question has four different options (or a truth or a number), an explanation, Czech and English text, no repeats within a subject, no Czech left in the English, the grades on the home page match the database, 33 calculated answers are recomputed. A database that already had English gets the missing grades and nothing twice. Questions whose right answer stood out by its length were rewritten (70). Not checked: no teacher has read the questions yet.
 
 - 2.8: Zombie Outbreak removed with its tests, so nine games are left. The type check and all remaining unit and integration tests pass.
 

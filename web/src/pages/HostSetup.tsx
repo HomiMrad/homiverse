@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { DEFAULT_SETTINGS, defaultTeams, MODES } from '../../../shared/modes.ts';
 import { MIN_PLAYERS, SUMS_CHOICES, SUMS_DEFAULTS } from '../../../shared/sums.ts';
 import { FIGHT_CHOICES, FIGHT_DEFAULTS, type FightSettings } from '../../../shared/fight.ts';
 import { ENGINE_MODES } from '../../../shared/modes.ts';
+import { SUBJECTS } from '../../../shared/subjects.ts';
 import type { ModeId, PracticeDifficulty, PracticeTopic, RoomSettings, SumsSettings } from '../../../shared/types.ts';
 import { ErrorNote, Load, Page, Select, Toggle } from '../components/ui.tsx';
 import { useI18n } from '../i18n/index.tsx';
@@ -22,7 +23,8 @@ export function HostSetup() {
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), old = seat.last('host');
   if (!topics.data || !modes.data) return <Page><h1>{t('host.title')}</h1><Load error={topics.error ?? modes.error} retry={() => { topics.reload(); modes.reload(); }} /></Page>;
   const param = (p: Record<string, string | null>) => { const n = new URLSearchParams(sp); for (const [k, v] of Object.entries(p)) v === null ? n.delete(k) : n.set(k, v); setSp(n, { replace: true }); };
-  const grade = Number(sp.get('grade')) || 6, own = sp.get('own') === '1' || sp.has('quiz');
+  const grade = Number(sp.get('grade')) || 6, slug = sp.get('subject') ?? (sp.get('own') === '1' ? '' : 'math'), own = slug !== 'math' || sp.get('own') === '1' || sp.has('quiz');
+  const subjectId = lib.data?.subjects.find((x) => x.slug === slug)?.id ?? 0;
   const topic = topics.data.find((x) => x.id === sp.get('topic')) ?? null, focus = sp.get('focus') === null ? null : Number(sp.get('focus'));
   const quiz = own ? lib.data?.quizzes.find((z) => z.id === Number(sp.get('quiz'))) ?? null : null;
   const picked = own ? !!quiz : !!topic;
@@ -46,9 +48,10 @@ export function HostSetup() {
     <section className="step"><h2>{t('host.step1')}</h2>
       {picked ? <div className={`picked g${quiz?.grade ?? topic!.grade}`}><b className="quiz-grade">{quiz?.grade ?? topic!.grade}</b><div><h3>{quiz ? l(quiz.title) : l(topic!.name)}</h3><p>{quiz ? l(quiz.description) : focus !== null && topic!.parts[focus] ? l(topic!.parts[focus].name) : l(topic!.desc)}</p>
         {!own && topic!.parts.length > 0 && <div className="chips" role="group" aria-label={t('host.focus')}><button type="button" aria-pressed={focus === null} onClick={() => param({ focus: null })}>{t('host.focusAll')}</button>{topic!.parts.map((p) => <button key={p.id} type="button" aria-pressed={focus === p.id} onClick={() => param({ focus: String(p.id) })}>{l(p.name)}</button>)}</div>}</div>
-        <button type="button" className="btn small ghost" onClick={() => param({ topic: null, quiz: null, focus: null, own: null })}>{t('host.changeQuiz')}</button></div>
-        : <><div className="grades" role="group" aria-label={t('lib.grade')}>{grades.map((g) => <button key={g} type="button" aria-pressed={!own && grade === g} onClick={() => param({ grade: String(g), own: null })}>{t('lib.gradeN', { n: g })}</button>)}<button type="button" aria-pressed={own} onClick={() => param({ own: '1' })}>{t('host.ownQuizzes')}</button></div>
-          {own ? (lib.data ? <QuizList lib={lib.data} f={f} set={setF} onPick={(z) => { param({ quiz: String(z.id) }); scrollTo({ top: 0 }); }} /> : <Load error={lib.error} retry={lib.reload} />)
+        <button type="button" className="btn small ghost" onClick={() => param({ topic: null, quiz: null, focus: null })}>{t('host.changeQuiz')}</button></div>
+        : <><div className="subject-chips" role="group" aria-label={t('lib.subject')}>{SUBJECTS.map((x) => <button key={x.slug} type="button" aria-pressed={slug === x.slug} style={{ '--s': x.colour } as CSSProperties} onClick={() => { setF({ subject: 0, grade: 0, topic: 0, diff: '', q: '' }); param({ subject: x.slug === 'math' ? null : x.slug, own: null }); }}>{l(x.name)}</button>)}<button type="button" aria-pressed={!slug} onClick={() => { setF({ subject: 0, grade: 0, topic: 0, diff: '', q: '' }); param({ subject: null, own: '1' }); }}>{t('host.ownQuizzes')}</button></div>
+          {!own && <div className="grades" role="group" aria-label={t('lib.grade')}>{grades.map((g) => <button key={g} type="button" aria-pressed={grade === g} onClick={() => param({ grade: String(g) })}>{t('lib.gradeN', { n: g })}</button>)}</div>}
+          {own ? (lib.data ? <QuizList lib={lib.data} f={{ ...f, subject: subjectId }} set={(x) => { setF(x); if (x.subject !== subjectId) { const to = lib.data!.subjects.find((y) => y.id === x.subject)?.slug ?? null; param({ subject: to, own: '1' }); } }} onPick={(z) => { param({ quiz: String(z.id) }); scrollTo({ top: 0 }); }} /> : <Load error={lib.error} retry={lib.reload} />)
             : <ul className="topics">{topics.data.filter((x) => x.grade === grade).map((x) => <li key={x.id}><button type="button" className={`topic g${x.grade}`} onClick={() => { param({ topic: x.id, focus: null }); scrollTo({ top: 0 }); }}><b>{l(x.name)}</b><span>{l(x.desc)}</span><i>{t('host.endless')}</i></button></li>)}</ul>}</>}
     </section>
     {picked && <><section className="step"><h2>{t('host.step2')}</h2><div className="modes" role="radiogroup" aria-label={t('host.step2')}>{open.map((m) => <label key={m.id} className={`mode-card w-${m.id} ${ENGINE_MODES.includes(m.id) ? 'flagship' : ''}`}><input type="radio" name="mode" checked={mode === m.id} onChange={() => { param({ mode: m.id }); setS(({ teams: _, ...x }) => x); }} /><ModeArt mode={m.id} /><span className="mode-info"><b>{t(`mode.${m.id}`)}</b><span className="sub">{t(`modeSub.${m.id}`)}</span><span>{t(`modeText.${m.id}`)}</span><span className="pill">{ENGINE_MODES.includes(m.id) ? t('host.minPlayers', { n: MIN_PLAYERS }) : t(m.team ? 'host.team' : 'host.solo')}</span></span></label>)}</div></section>
