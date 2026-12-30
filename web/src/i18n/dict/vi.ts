@@ -61,6 +61,7 @@ const vi: Partial<Record<Key, string>> = {
   'mode.teacher': 'Giáo viên là Admin', 'crew.next': 'Câu tiếp theo', 'crew.mine': 'Phần của bạn', 'crew.right': 'Câu trả lời đúng',
   'crew.win.robot': 'Khủng long Lỗi đã bị đánh bại!', 'crew.lost.robot': 'Robot bị hỏng', 'crew.win.loop': 'Các bạn đã thoát khỏi vòng lặp!', 'crew.lost.loop': 'Vòng lặp đã khép lại',
   'crew.win.blackout': 'Thành phố sáng đèn!', 'crew.lost.blackout': 'Mất điện',
+  'mode.sums': 'Nhà vật lý bí mật',
   'foot.privacy': 'Quyền riêng tư', 'foot.terms': 'Điều khoản sử dụng', 'foot.admin': 'Quản trị',
 };
 export default vi;

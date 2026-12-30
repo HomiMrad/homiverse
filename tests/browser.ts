@@ -133,7 +133,7 @@ for (const mode of ['robot', 'loop', 'blackout', 'teacher'] as const) {
   ok(`${mode}: whole game on four phones, a mistake, pause, reload and the results`); for (const p of [h, ...phones]) await p.context().close();
 }
 
-// Among Sums in real Chrome: the new setup, roles, the ship, a task, sabotage, a knockout, a meeting and the end.
+// Secret Physicist in real Chrome: the new setup, roles, the ship, a task, sabotage, a knockout, a meeting and the end.
 if (!only || only === 'sums') {
   const { TASKS } = await import('../shared/sums.ts');
   const h = await open('/host', { viewport: { width: 1440, height: 900 } });
@@ -193,7 +193,7 @@ if (!only || only === 'sums') {
   await look(h, 'sums-11-results', true); await look(phones[mi], 'sums-11-results-phone', true); await look(phones[1], 'sums-11-results-phone-en', true);
   assert.match(await phones[mi].locator('.sums-res .win').innerText(), /Matematici vyhráli|Mathematicians win/);
   assert.ok(await phones[mi].locator('.coins-earned').isVisible(), 'coins after a game');
-  ok('Among Sums: setup, roles, driving, a whole task, lights out, a knockout, a meeting with chat and votes, the end and coins');
+  ok('Secret Physicist: setup, roles, driving, a whole task, lights out, a knockout, a meeting with chat and votes, the end and coins');
   for (const p of [h, ...phones]) await p.context().close();
 }
 

@@ -61,6 +61,7 @@ const uk: Partial<Record<Key, string>> = {
   'mode.teacher': 'Учитель — Адмін', 'crew.next': 'Наступне питання', 'crew.mine': 'Твій внесок', 'crew.right': 'Правильні відповіді',
   'crew.win.robot': 'Помилкозавра переможено!', 'crew.lost.robot': 'Робот зламаний', 'crew.win.loop': 'Ви втекли з петлі!', 'crew.lost.loop': 'Петля замкнулася',
   'crew.win.blackout': 'Місто сяє!', 'crew.lost.blackout': 'Блекаут',
+  'mode.sums': 'Таємний фізик',
   'foot.privacy': 'Конфіденційність', 'foot.terms': 'Умови використання', 'foot.admin': 'Адміністрування',
 };
 export default uk;

@@ -13,7 +13,7 @@ export type Difficulty = 'easy' | 'medium' | 'hard';
 /** matching / ordering are reserved: the database accepts them, the first release does not play them. */
 export type QuestionType = 'choice' | 'truefalse' | 'number';
 export type ModeId = 'sums' | 'fight' | 'teacher' | 'robot' | 'loop' | 'blackout' | 'homiquiz' | 'starforge' | 'dino' | 'cyber' | 'treasure' | 'wild' | 'lava';
-/** mission: Among Sums and Homi Fight run on their own engines, with their own state sent many times a second. */
+/** mission: Secret Physicist and Homi Fight run on their own engines, with their own state sent many times a second. */
 export type Phase = 'lobby' | 'tutorial' | 'countdown' | 'question' | 'reveal' | 'mission' | 'results';
 
 export interface Avatar {
@@ -52,7 +52,7 @@ export interface RoomSettings {
   autoAdvance: boolean; chat: boolean; lateJoin: boolean; locked: boolean;
   /** every mode can be played alone or in two teams */
   teams: boolean;
-  /** Among Sums only */
+  /** Secret Physicist only */
   sums?: SumsSettings;
   /** Homi Fight and the crew games: how strong the other side is */
   fight?: FightSettings;

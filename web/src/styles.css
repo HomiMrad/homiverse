@@ -192,7 +192,7 @@ dialog { border: 0; border-radius: 26px; padding: 0; width: min(94vw, 520px); ma
 .rider .flame { animation: flicker 0.25s steps(2) infinite; } .rider .blink { animation: twinkle 1.2s infinite; }
 @keyframes flicker { 50% { opacity: 0.55; } }
 
-/* ───────────── 1.2: Among Sums on the phone ───────────── */
+/* ───────────── 1.2: Secret Physicist on the phone ───────────── */
 .m-sums { --bg: #070B24; --on: #fff; }
 .sums { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #060A22; color: #fff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .sums-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -265,7 +265,7 @@ dialog { border: 0; border-radius: 26px; padding: 0; width: min(94vw, 520px); ma
 .role-list li.phys { border-left-color: #FF3B5C; } .role-list li small { grid-column: 2; grid-row: 2; font-weight: 700; } .role-list li.phys small { color: #C2183A; } .role-list li span { grid-row: 1 / 3; grid-column: 3; font-weight: 800; } .role-list .avatar { grid-row: 1 / 3; }
 .ph-mission .phone-top { display: none; }
 
-/* ───────────── 1.2: Among Sums on the big screen ───────────── */
+/* ───────────── 1.2: Secret Physicist on the big screen ───────────── */
 .sums-host { position: relative; display: grid; gap: 14px; color: #fff; } .sums-host.intro { text-align: center; justify-items: center; align-content: center; min-height: 60vh; } .sums-host.intro h1 { font-size: clamp(2rem, 5vw, 4rem); color: #FFE36B; }
 .sh-top { display: flex; align-items: center; gap: 24px; } .sh-main { display: grid; grid-template-columns: 1fr minmax(220px, 280px); gap: 16px; align-items: start; }
 .sh-main > .sums-map { background: #0A0E28; border-radius: 22px; padding: 10px; box-shadow: inset 0 0 0 2px #8FA6FF33; }
@@ -280,7 +280,7 @@ dialog { border: 0; border-radius: 26px; padding: 0; width: min(94vw, 520px); ma
 @media (max-width: 900px) { .sh-main { grid-template-columns: 1fr; } }
 
 .chips button.lvl { font-weight: 750; } .chips.big button[aria-checked='true'], .chips.big button[aria-pressed='true'] { background: var(--ink); color: #fff; } .toggle small { display: block; }
-/* seven games: Among Sums leads wide, the last two share the bottom row */
+/* seven games: Secret Physicist leads wide, the last two share the bottom row */
 @media (min-width: 861px) { .world:nth-child(-n + 2) { grid-column: span 3; } }
 
 /* ───────────── Homi Fight ───────────── */

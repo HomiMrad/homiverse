@@ -26,7 +26,7 @@ test('the host fills a quiz room with bots: they join, answer by themselves and 
   for (const c of [h, a]) c.close();
 });
 
-test('Among Sums and Homi Fight start with one person and bots; bots walk to tasks and solve them, run and jump', async () => {
+test('Secret Physicist and Homi Fight start with one person and bots; bots walk to tasks and solve them, run and jump', async () => {
   for (const mode of ['sums', 'fight'] as const) {
     const h = new Client<HostSnapshot>(srv.base);
     const r = await h.call<{ pin: string }>('host:create', { mode, practice: { topic: 'negative', difficulty: 'rising' }, settings: {} }); assert.ok(r.ok);

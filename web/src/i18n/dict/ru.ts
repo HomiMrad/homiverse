@@ -61,6 +61,7 @@ const ru: Partial<Record<Key, string>> = {
   'mode.teacher': 'Учитель — Админ', 'crew.next': 'Следующий вопрос', 'crew.mine': 'Твой вклад', 'crew.right': 'Правильные ответы',
   'crew.win.robot': 'Ошибкозавр побеждён!', 'crew.lost.robot': 'Робот сломан', 'crew.win.loop': 'Вы сбежали из петли!', 'crew.lost.loop': 'Петля замкнулась',
   'crew.win.blackout': 'Город сияет!', 'crew.lost.blackout': 'Блэкаут',
+  'mode.sums': 'Тайный физик',
   'foot.privacy': 'Конфиденциальность', 'foot.terms': 'Условия использования', 'foot.admin': 'Администрирование',
 };
 export default ru;

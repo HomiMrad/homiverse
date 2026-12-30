@@ -16,13 +16,13 @@ The black window shows the **administrator code** on the very first start. Write
 
 ## Hosting a game
 
-**Not enough players?** In the waiting room, *Fill with bots* adds as many bots as you want (up to 65 in the room; 0 takes them out, *Fill to the minimum* adds just enough). Bots play by themselves in every game: in the quiz games they answer after some thinking, right most of the time (less on hard questions); in Among Sums they walk to their tasks, solve them and vote (a bot is never a physicist); in Homi Fight they run, jump at the danger and answer revive and shield problems.
+**Not enough players?** In the waiting room, *Fill with bots* adds as many bots as you want (up to 65 in the room; 0 takes them out, *Fill to the minimum* adds just enough). Bots play by themselves in every game: in the quiz games they answer after some thinking, right most of the time (less on hard questions); in Secret Physicist they walk to their tasks, solve them and vote (a bot is never a physicist); in Homi Fight they run, jump at the danger and answer revive and shield problems.
 
 1. **Topic.** Pick a subject. For maths, pick a grade and a topic, for example *Negative numbers*; for the other subjects, pick a quiz. Problems are generated fresh for every game, so a class never runs out and never sees the same problem twice in one game. Negative numbers can be narrowed to one part (adding, the number line, word problems…). Quizzes written in the administration appear under their subject and under **All quizzes**.
-2. **Game.** Among Sums, Homi Fight, Homi Robot, Smyčka, Blackout, Učitel je Admin or one of the seven quiz games.
+2. **Game.** Secret Physicist, Homi Fight, Homi Robot, Smyčka, Blackout, Učitel je Admin or one of the seven quiz games.
 3. **Difficulty.** Easy, medium, hard, or getting harder.
 
-## Among Sums
+## Secret Physicist
 
 A spaceship mission for 3 or more players, about 10 minutes.
 
@@ -130,7 +130,7 @@ for the game and never overwrites what they saved in Settings.
 
 ## Avatars and coins
 
-Players pick a character, colour, hair, hat, glasses, clothes, an item, a pet, a ride for the ship (hoverboard, saucer, rocket…), a trail and a background. Most items are free. Some cost coins, which players earn by playing (10 for taking part, 3 per right answer, 20 for a top-three place or a win in Among Sums or Homi Fight). Coins are saved in the browser only: nothing is stored on the server and nothing can be bought with money.
+Players pick a character, colour, hair, hat, glasses, clothes, an item, a pet, a ride for the ship (hoverboard, saucer, rocket…), a trail and a background. Most items are free. Some cost coins, which players earn by playing (10 for taking part, 3 per right answer, 20 for a top-three place or a win in Secret Physicist or Homi Fight). Coins are saved in the browser only: nothing is stored on the server and nothing can be bought with money.
 
 ## Put it on the internet
 
@@ -152,7 +152,7 @@ Then anyone on any laptop can open your address and host, and players can be any
 `npm ci`, then `npm run dev` (website on port 5173, server on 3000), `npm test`, `npm run build`, `npm run test:browser` (needs Chrome, set `CHROME` to its path).
 
 - **New language:** extend `Lang` in `shared/types.ts`, add a dictionary in `web/src/i18n`. TypeScript lists everything that is missing. Quiz texts are stored per language.
-- **A game with its own engine** (like Among Sums and Homi Fight): the engine in `server/game/<name>.ts`, shared rules and level data in `shared/<name>.ts`, an adapter in `server/game/modes`, screens in `web/src/<name>/`.
+- **A game with its own engine** (like Secret Physicist and Homi Fight): the engine in `server/game/<name>.ts`, shared rules and level data in `shared/<name>.ts`, an adapter in `server/game/modes`, screens in `web/src/<name>/`.
 - **New game mode:** rules in `server/game/modes` (one `resolve` per question, no separate moves), numbers in `shared/modes.ts`, board and phone card in `web/src/scenes/Scenes.tsx`, texts in both dictionaries, rule tests in `tests/modes.test.ts`.
 - **New question type:** the database already accepts `matching` and `ordering`; add validation in `server/content.ts`, checking in `server/game/room.ts` and a screen.
 - **New subject:** insert a row into `subjects`, then create topics in the administration.

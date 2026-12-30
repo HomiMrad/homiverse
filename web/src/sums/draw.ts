@@ -1,5 +1,5 @@
 /**
- * Canvas drawing of the Among Sums ship. Everything is vector and drawn every frame, so it stays sharp on any phone.
+ * Canvas drawing of the Secret Physicist ship. Everything is vector and drawn every frame, so it stays sharp on any phone.
  * Units are tiles; the camera turns them into pixels.
  */
 import { createElement } from 'react';

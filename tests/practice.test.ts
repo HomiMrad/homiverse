@@ -44,7 +44,7 @@ test('negative numbers: 1,000 problems per level, all different, all with whole 
   }
 });
 
-test('Among Sums never gets true/false problems, and a focus keeps to its part', () => {
+test('Secret Physicist never gets true/false problems, and a focus keeps to its part', () => {
   const s = new Stream(practiceTopic('negative')!, { difficulty: 'medium', noTrueFalse: true, focus: 2 });
   assert.equal(s.defs.length, 1);
   for (let i = 0; i < 200; i++) assert.notEqual(s.next('medium').type, 'truefalse');

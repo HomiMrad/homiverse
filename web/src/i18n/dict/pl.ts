@@ -61,6 +61,7 @@ const pl: Partial<Record<Key, string>> = {
   'mode.teacher': 'Nauczyciel jest Adminem', 'crew.next': 'Następne pytanie', 'crew.mine': 'Twój udział', 'crew.right': 'Dobre odpowiedzi',
   'crew.win.robot': 'Błędozaur pokonany!', 'crew.lost.robot': 'Robot jest zepsuty', 'crew.win.loop': 'Uciekliście z pętli!', 'crew.lost.loop': 'Pętla się zamknęła',
   'crew.win.blackout': 'Miasto świeci!', 'crew.lost.blackout': 'Blackout',
+  'mode.sums': 'Tajny fizyk',
   'foot.privacy': 'Prywatność', 'foot.terms': 'Zasady korzystania', 'foot.admin': 'Administracja',
 };
 export default pl;

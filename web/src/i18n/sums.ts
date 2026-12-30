@@ -1,4 +1,4 @@
-/** Texts of release 1.2: Among Sums, endless topics and the new wardrobe. Spread into cs.ts and en.ts. */
+/** Texts of release 1.2: Secret Physicist, endless topics and the new wardrobe. Spread into cs.ts and en.ts. */
 export const sumsCs = {
   // setup
   'host.step1': 'Téma', 'host.step3': 'Obtížnost a nastavení', 'host.changeQuiz': 'Změnit téma', 'host.focus': 'Zaměření', 'host.focusAll': 'Všechno dohromady',
@@ -9,12 +9,12 @@ export const sumsCs = {
   'res.correct2': 'Správně {n} z {m}',
   'set.ship': 'Velikost lodi', 'set.ship.auto': 'Podle počtu hráčů', 'set.ship.small': 'Malá (do 10 hráčů)', 'set.ship.medium': 'Střední (11 až 20)', 'set.ship.large': 'Velká (21 a víc)',
   // the mode
-  'mode.sums': 'Among Sums', 'modeSub.sums': 'Mise na vesmírné lodi',
+  'mode.sums': 'Tajný fyzik', 'modeSub.sums': 'Mise na vesmírné lodi',
   'modeText.sums': 'Matematici opravují loď příklady. Mezi nimi se skrývají fyzici s pravítkem. Odhalíte je včas?',
   'tut.sums.1': 'Jezdi po lodi joystickem a u svých úkolů řeš příklady. Každá oprava posune ukazatel opravy lodi.',
   'tut.sums.2': 'Fyzici nenápadně vyřazují matematiky pravítkem. Najdeš-li vyřazeného, nahlas to a hlasujte, kdo je fyzik.',
   'tut.teamRule.sums': '', 'special.sums': '', 'specialHint.sums': '', 'unit.sums': 'Body', 'team.sums.0': 'Matematici', 'team.sums.1': 'Fyzici',
-  'err.need_three': 'Na Among Sums jsou potřeba aspoň 3 hráči.', 'err.cooldown': 'Ještě to nejde, chvilku počkej.', 'err.too_far': 'Jsi moc daleko.', 'err.emergency': 'Teď ne: reaktor se přehřívá!',
+  'err.need_three': 'Na hru Tajný fyzik jsou potřeba aspoň 3 hráči.', 'err.cooldown': 'Ještě to nejde, chvilku počkej.', 'err.too_far': 'Jsi moc daleko.', 'err.emergency': 'Teď ne: reaktor se přehřívá!',
   'err.no_buttons': 'Nouzové tlačítko už jsi použil(a).', 'err.talk_first': 'Nejdřív se domluvte, hlasování začne za chvilku.', 'err.already_voted': 'Už jsi hlasoval(a).', 'err.locked': 'Počkej, než se konzole odemkne.', 'err.bad_move': 'Tudy to nejde.',
   'sums.shipView': 'Pohled na loď', 'sums.repair': 'Oprava lodi', 'sums.timeLeft': 'Zbývající čas', 'sums.map': 'Mapa lodi', 'sums.myTasks': 'Moje úkoly', 'sums.fakeTasks': 'Falešné úkoly',
   'sums.fakeHint': 'Předstírej, že je děláš. Nic se ti nepočítá.', 'sums.physTaskHint': 'Jsi fyzik: tvé odpovědi loď neopraví, ale vypadáš nenápadně.',
@@ -27,7 +27,7 @@ export const sumsCs = {
   'sums.meeting': 'Porada', 'sums.result': 'Výsledek hlasování', 'sums.bodyFound': '{nick} byl(a) vyřazen(a)!', 'sums.emergencyBy': 'Nouzová porada! Svolal(a): {nick}',
   'sums.talk': 'Hlasování za {n} s', 'sums.voteNow': 'Hlasujte: {n} s', 'sums.voted': 'hlasoval(a)', 'sums.out': 'mimo hru', 'sums.voteFor': 'Vyhodit: {nick}', 'sums.skip': 'Přeskočit hlasování',
   'sums.youVoted': 'Hlas odeslán. Čekáme na ostatní.', 'sums.ghostMeeting': 'Duchové nehlasují ani nemluví. Jen poslouchej.',
-  'sums.ejected': '{nick} letí ven z lodi!', 'sums.tie': 'Remíza. Nikdo nebyl vyhozen.', 'sums.noEject': 'Nikdo nebyl vyhozen.', 'sums.wasPhys': '{nick} BYL(A) fyzik.', 'sums.wasMath': '{nick} NEBYL(A) fyzik.', 'sums.skipped': 'Přeskočit',
+  'sums.ejected': '{nick} letí ven z lodi!', 'sums.tie': 'Remíza. Nikdo nebyl vyhozen.', 'sums.noEject': 'Nikdo nebyl vyhozen.', 'sums.wasPhys': 'Odhaleno! {nick} je fyzik.', 'sums.wasMath': 'Jejda! {nick} je nevinný matematik.', 'sums.skipped': 'Přeskočit',
   'sums.youAre': 'Tvoje role', 'sums.physicist': 'Fyzik', 'sums.mathematician': 'Matematik',
   'sums.physGoal': 'Nenápadně vyřaď matematiky pravítkem, zhasínej a přehřívej reaktor. Neprozraď se!', 'sums.mathGoal': 'Oprav loď řešením příkladů a odhal fyziky dřív, než vás vyřadí.',
   'sums.mates': 'Další fyzici:', 'sums.amongYou': 'Mezi vámi: fyziků {n}',
@@ -63,12 +63,12 @@ export const sumsEn: Record<keyof typeof sumsCs, string> = {
   'set.killCd': 'Ruler recharge', 'set.meeting': 'Meeting length', 'set.confirm': 'Reveal the role of whoever is voted out', 'set.confirmHint': 'After the vote everybody sees whether it was a physicist.',
   'res.correct2': '{n} of {m} right',
   'set.ship': 'Ship size', 'set.ship.auto': 'By number of players', 'set.ship.small': 'Small (up to 10)', 'set.ship.medium': 'Medium (11 to 20)', 'set.ship.large': 'Large (21 and more)',
-  'mode.sums': 'Among Sums', 'modeSub.sums': 'A spaceship mission',
+  'mode.sums': 'Secret Physicist', 'modeSub.sums': 'A spaceship mission',
   'modeText.sums': 'Mathematicians repair the ship with real problems. Physicists with rulers hide among them. Can you catch them in time?',
   'tut.sums.1': 'Ride around the ship with the joystick and solve problems at your tasks. Every repair fills the ship repair bar.',
   'tut.sums.2': 'Physicists secretly knock out mathematicians with a ruler. Find someone knocked out? Report it and vote out the physicist.',
   'tut.teamRule.sums': '', 'special.sums': '', 'specialHint.sums': '', 'unit.sums': 'Points', 'team.sums.0': 'Mathematicians', 'team.sums.1': 'Physicists',
-  'err.need_three': 'Among Sums needs at least 3 players.', 'err.cooldown': 'Not yet, wait a moment.', 'err.too_far': 'You are too far away.', 'err.emergency': 'Not now: the reactor is overheating!',
+  'err.need_three': 'Secret Physicist needs at least 3 players.', 'err.cooldown': 'Not yet, wait a moment.', 'err.too_far': 'You are too far away.', 'err.emergency': 'Not now: the reactor is overheating!',
   'err.no_buttons': 'You have already used your emergency button.', 'err.talk_first': 'Talk first, voting opens in a moment.', 'err.already_voted': 'You have already voted.', 'err.locked': 'Wait until the console unlocks.', 'err.bad_move': 'You cannot go that way.',
   'sums.shipView': 'View of the ship', 'sums.repair': 'Ship repair', 'sums.timeLeft': 'Time left', 'sums.map': 'Ship map', 'sums.myTasks': 'My tasks', 'sums.fakeTasks': 'Fake tasks',
   'sums.fakeHint': 'Pretend to do them. Nothing counts for you.', 'sums.physTaskHint': 'You are a physicist: your answers do not repair the ship, but you look innocent.',
@@ -81,7 +81,7 @@ export const sumsEn: Record<keyof typeof sumsCs, string> = {
   'sums.meeting': 'Meeting', 'sums.result': 'Vote result', 'sums.bodyFound': '{nick} was knocked out!', 'sums.emergencyBy': 'Emergency meeting! Called by {nick}',
   'sums.talk': 'Voting opens in {n} s', 'sums.voteNow': 'Vote: {n} s', 'sums.voted': 'voted', 'sums.out': 'out', 'sums.voteFor': 'Vote out {nick}', 'sums.skip': 'Skip the vote',
   'sums.youVoted': 'Vote sent. Waiting for the others.', 'sums.ghostMeeting': 'Ghosts neither vote nor talk. Just listen.',
-  'sums.ejected': '{nick} flies out of the ship!', 'sums.tie': 'A tie. Nobody was voted out.', 'sums.noEject': 'Nobody was voted out.', 'sums.wasPhys': '{nick} WAS a physicist.', 'sums.wasMath': '{nick} was NOT a physicist.', 'sums.skipped': 'Skip',
+  'sums.ejected': '{nick} flies out of the ship!', 'sums.tie': 'A tie. Nobody was voted out.', 'sums.noEject': 'Nobody was voted out.', 'sums.wasPhys': 'Unmasked! {nick} is a physicist.', 'sums.wasMath': 'Oh no! {nick} is an innocent mathematician.', 'sums.skipped': 'Skip',
   'sums.youAre': 'Your role', 'sums.physicist': 'Physicist', 'sums.mathematician': 'Mathematician',
   'sums.physGoal': 'Secretly knock out mathematicians with your ruler, turn off the lights and overheat the reactor. Do not get caught!', 'sums.mathGoal': 'Repair the ship by solving problems and unmask the physicists before they knock you all out.',
   'sums.mates': 'Other physicists:', 'sums.amongYou': 'Physicists among you: {n}',

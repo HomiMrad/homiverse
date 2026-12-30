@@ -29,10 +29,10 @@ export interface RoomDeps {
 }
 export interface RoomInit {
   pin: string; mode: ModeId; settings: RoomSettings; quiz: { id: number; title: Question['text']; grade: number; difficulty?: PracticeDifficulty }; questions: Question[];
-  /** an endless supply of problems: Among Sums asks for them one by one */
+  /** an endless supply of problems: Secret Physicist asks for them one by one */
   source?: { next(level: Difficulty): Question; level(step: number): Difficulty };
 }
-/** Among Sums: the reveal of who is who, before the ship starts moving */
+/** Secret Physicist: the reveal of who is who, before the ship starts moving */
 export const ROLE_MS = 5000;
 
 export class Room implements G {
@@ -421,7 +421,7 @@ export class Room implements G {
   playerSnapshot(p: GP, rank = this.ranking(), base = this.base(rank)): PlayerSnapshot {
     const i = rank.findIndex((r) => r.p === p);
     // phones get the whole list only where they show it
-    // Among Sums and Homi Fight draw everybody, so phones need the whole list
+    // Secret Physicist and Homi Fight draw everybody, so phones need the whole list
     const players = ['lobby', 'tutorial', 'results', 'mission', 'countdown'].includes(this.phase) && (this.phase !== 'countdown' || this.engine) ? base.players : base.players.slice(0, 5);
     return {
       ...base, players,

@@ -61,6 +61,7 @@ const sk: Partial<Record<Key, string>> = {
   'mode.teacher': 'Učiteľ je Admin', 'crew.next': 'Ďalšia otázka', 'crew.mine': 'Tvoj podiel', 'crew.right': 'Správne odpovede',
   'crew.win.robot': 'Chybozaurus je porazený!', 'crew.lost.robot': 'Robot je rozbitý', 'crew.win.loop': 'Unikli ste zo slučky!', 'crew.lost.loop': 'Slučka sa zavrela',
   'crew.win.blackout': 'Mesto svieti!', 'crew.lost.blackout': 'Blackout',
+  'mode.sums': 'Tajný fyzik',
   'foot.privacy': 'Ochrana súkromia', 'foot.terms': 'Podmienky použitia', 'foot.admin': 'Správa',
 };
 export default sk;

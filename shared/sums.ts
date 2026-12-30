@@ -1,5 +1,5 @@
 /**
- * Among Sums: the ship, its rules and the numbers both the server and the phones need.
+ * Secret Physicist: the ship, its rules and the numbers both the server and the phones need.
  * The ship is a grid of 1×1 tiles. 0 = wall, 1 = floor, 2 = furniture (blocks walking, not seeing).
  */
 import type { SumsSettings } from './types.ts';

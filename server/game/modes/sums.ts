@@ -1,4 +1,4 @@
-/** Among Sums runs on its own engine (../sums.ts). This adapter only lets the room read scores and views. */
+/** Secret Physicist runs on its own engine (../sums.ts). This adapter only lets the room read scores and views. */
 import type { Sums } from '../sums.ts';
 import type { G, Mode } from '../types.ts';
 

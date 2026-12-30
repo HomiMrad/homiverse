@@ -13,7 +13,7 @@ export const PARTS = {
   outfit: ['none', 'tee', 'hoodie', 'stripes', 'cape', 'spacesuit', 'knight', 'overalls', 'scarf', 'labcoat', 'tux', 'jersey'],
   item: ['none', 'balloon', 'book', 'wand', 'pencil', 'flag', 'icecream', 'star', 'compass', 'ruler', 'calculator', 'protractor', 'telescope'],
   scene: ['antarctica', 'forest', 'space', 'prehistoric', 'city', 'fantasy', 'nebula', 'ocean', 'volcano'],
-  /** what carries you around the Among Sums ship */
+  /** what carries you around the Secret Physicist ship */
   ride: ['hoverboard', 'skateboard', 'saucer', 'cloud', 'rocket', 'scooter', 'carpet', 'bubble'],
   pet: ['none', 'robot', 'kitten', 'owlet', 'slime', 'comet', 'duck', 'dragonling'],
   trail: ['none', 'sparkles', 'stars', 'bubbles', 'flames', 'hearts', 'numbers', 'rainbow'],

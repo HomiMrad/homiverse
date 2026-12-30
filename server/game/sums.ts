@@ -1,5 +1,5 @@
 /**
- * Among Sums: mathematicians repair the ship with real problems, physicists secretly knock them out with a ruler.
+ * Secret Physicist: mathematicians repair the ship with real problems, physicists secretly knock them out with a ruler.
  * The server owns every position check, every problem and every vote; phones only send what they want to do.
  * All timers count down in game time, so a pause or a meeting freezes them.
  */

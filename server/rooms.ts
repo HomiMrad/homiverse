@@ -89,7 +89,7 @@ export class Rooms {
       s = settings(x.settings, all.length, modeId);
       quiz = { id: z.id, title: z.title, grade: z.grade };
       questions = ENGINE_MODES.includes(modeId) ? [] : chooseQuestions(all, s);
-      // a quiz has an end: Among Sums and Homi Fight cycle through it in a new order each time
+      // a quiz has an end: Secret Physicist and Homi Fight cycle through it in a new order each time
       let bag: Question[] = [];
       source = { next: () => { if (!bag.length) bag = [...all].sort(() => randomInt(3) - 1); return bag.pop()!; }, level: () => 'medium' };
     }

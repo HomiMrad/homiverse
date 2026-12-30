@@ -1,4 +1,4 @@
-/** Texts of Homi Fight (release 2.1: one button). Spread into cs.ts and en.ts after the Among Sums texts. */
+/** Texts of Homi Fight (release 2.1: one button). Spread into cs.ts and en.ts after the Secret Physicist texts. */
 export const fightCs = {
   'mode.fight': 'Homi Fight', 'modeSub.fight': 'Celá třída proti Adminovi',
   'modeText.fight': 'Jedno tlačítko: ťukni a skoč. Tvůj hrdina běží a střílí sám. Utečte Adminovi, porazte ho v aréně a jeho štíty rozbijte správnými odpověďmi.',

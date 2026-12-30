@@ -3,7 +3,7 @@ import type { Avatar as A } from '../../../shared/types.ts';
 import { Avatar } from './Avatar.tsx';
 
 /**
- * What carries a player around the Among Sums ship. Drawn in a 120 × 48 box under the avatar:
+ * What carries a player around the Secret Physicist ship. Drawn in a 120 × 48 box under the avatar:
  * `back` goes behind the avatar, `front` over it (the bubble, the scooter bar).
  */
 const RIDE: Record<string, { back: ReactNode; front?: ReactNode }> = {

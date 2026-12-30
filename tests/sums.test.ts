@@ -258,7 +258,7 @@ async function sumsHost(rounds = {}) {
   return h;
 }
 
-test('Among Sums needs three players', async () => {
+test('Secret Physicist needs three players', async () => {
   const h = await sumsHost(), a = await player(srv, h.pin, 'Ada'), b = await player(srv, h.pin, 'Bob');
   assert.equal((await h.call('host:next')).ok, false);
   assert.equal(((await h.call("host:next")) as any).error, 'need_three');
@@ -321,7 +321,7 @@ test('a whole mission over the network: roles, ticks, moving, a task, a knockout
   for (const x of [h, ...ps]) x.close();
 });
 
-test('Among Sums events are refused outside the mission and from strangers', async () => {
+test('Secret Physicist events are refused outside the mission and from strangers', async () => {
   const h = await sumsHost(), p = await player(srv, h.pin, 'Eva'), stranger = new Client(srv.base);
   assert.equal((await p.call('s:use', { target: 'scope' })).ok, false);
   assert.equal((await stranger.call('s:kill', { id: 'x' })).ok, false);

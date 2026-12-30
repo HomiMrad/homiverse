@@ -1,5 +1,5 @@
 /**
- * Among Sums under load, in one process so the server's own CPU time can be measured:
+ * Secret Physicist under load, in one process so the server's own CPU time can be measured:
  * tsx tests/load-sums.ts [rooms] [players] [seconds]
  * Every phone drives around at walking speed and sends 14 moves a second, like a real phone.
  */
